@@ -8,6 +8,9 @@ format:
     number-sections: true
     section-numbering: "1.1.1"
     papersize: a4
+    mainfont: "Cambria"
+    mathfont: "Cambria Math"
+    fontsize: 11pt
     toc-title: Contents
     toc-depth: 3
     margin:
