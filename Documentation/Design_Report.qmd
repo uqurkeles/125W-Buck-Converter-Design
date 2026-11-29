@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.3.1 draft"
+subtitle: "Engineering Design Report | v0.3.2 draft"
 lang: en
 format:
   typst:
@@ -41,29 +41,29 @@ The converter does not have to operate during the 44 V input transient, but it m
 
 The load is resistive, so the current and power are related by Ohm's law:
 
-$
+$$
 I_o=\frac{V_o}{R},\qquad P_o=V_oI_o=\frac{V_o^2}{R}.
-$
+$$
 
 I start with the nominal output voltage of 14 V. The minimum resistance corresponds to the maximum power, not the minimum power, because reducing resistance increases the current.
 
-$
+$$
 I_{o,min}=\frac{50}{14}=3.571\ \mathrm{A},\qquad
 I_{o,max}=\frac{125}{14}=8.929\ \mathrm{A}
-$
+$$
 
-$
+$$
 R_{min}=\frac{14^2}{125}=1.568\ \Omega,\qquad
 R_{max}=\frac{14^2}{50}=3.920\ \Omega
-$
+$$
 
 The static tolerance of 3% means an allowed deviation of $14(0.03)=0.42$ V. During the specified load steps the allowed deviation increases to $14(0.20)=2.8$ V. These limits are different from the 100 mV switching ripple requirement.
 
 The efficiency definition is
 
-$
+$$
 \eta=\frac{P_o}{P_{in}}=\frac{P_o}{P_o+P_{loss}}.
-$
+$$
 
 At full load and the minimum permitted efficiency, $P_{in}=125/0.9=138.89$ W and $P_{loss}=138.89-125=13.89$ W. The loss budget includes every part of the converter, including the control supply.
 
@@ -113,33 +113,33 @@ $$
 
 The instantaneous diode loss is $p_D(t)=V_Fi_D(t)$. Its current is approximately $I_o$ during the OFF interval and zero during ON. Averaging over the full switching period gives
 
-$
+$$
 P_D=\frac{1}{T_s}\int_{DT_s}^{T_s}V_F I_o\,dt
 =(1-D)V_F I_o.
-$
+$$
 
 For the MOSFET, the instantaneous conduction loss is $p_{Q2}(t)=i_{Q2}^2(t)R_{DS(on)}$. This is why current must be squared before taking its average.
 
-$
+$$
 I_{Q2,rms}=\sqrt{\frac{1}{T_s}\int_{DT_s}^{T_s} I_o^2\,dt}
 =I_o\sqrt{1-D}
-$
+$$
 
-$
+$$
 P_{Q2}=I_{Q2,rms}^2R_{DS(on)}
 =(1-D)I_o^2R_{DS(on)}.
-$
+$$
 
 For example, at 24 V and 50 W, $D=14/24=0.58333$ and $I_o=50/14=3.5714$ A.
 
-$
+$$
 P_D=(1-0.58333)(0.6)(3.5714)=0.893\ \mathrm{W}
-$
+$$
 
-$
+$$
 P_{Q2}=(1-0.58333)(3.5714)^2(0.010)
 =0.05315\ \mathrm{W}
-$
+$$
 
 The same method gives the other three operating points.
 
@@ -457,18 +457,6 @@ $$
 
 This is the ripple of an ideal capacitor, not the full terminal voltage ripple of a real output capacitor. ESR creates an additional voltage drop proportional to capacitor current, and ESL adds a term proportional to its rate of change. These terms will be considered during capacitor sizing.
 
-#### Equations for the Maple worksheet
-
-| Quantity | Equation |
-|---|---|
-| Inductor ON slope | $(V_g-V_o)/L$ |
-| Inductor OFF slope | $-V_o/L$ |
-| Inductor ripple | $V_o(1-D)/(Lf_{sw})$ |
-| Minimum current | $I_L-\Delta i_{L,pp}/2$ |
-| Maximum current | $I_L+\Delta i_{L,pp}/2$ |
-| Ripple ratio | $\Delta i_{L,pp}/I_L$ |
-| Ideal capacitor ripple | $\Delta i_{L,pp}/(8f_{sw}C)$ |
-
 The current and voltage stresses will be revisited during component selection. No inductance, capacitance or frequency has been finalized yet.
 
 ## Switching frequency selection
@@ -513,3 +501,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.2 | Template with historical simulation plots and Altium placeholders |
 | 0.3 draft | GitHub working report for requirements, topology and steady-state analysis. |
 | 0.3.1 draft | Expanded physical explanations, full equation derivations, original diagrams and waveforms, and page breaks. Original v0.2 archive still needs to be merged. PDF render not checked in this environment. |
+| 0.3.2 draft | Corrected display math delimiters and ground label positions. Removed the redundant Maple equation summary. |

@@ -23,3 +23,5 @@ Commit meaningful changes at the end of each completed step. Update the roadmap 
 ## Report layout and derivations
 
 Start the main report on a fresh page after the contents. Give major completed design sections enough visual separation. Do not reduce the report to formulas and summary tables: retain the full reasoning from the design discussion, starting with physical laws, showing algebraic steps and numerical substitutions, and using annotated circuit diagrams and physically consistent waveforms. Clearly label illustrative plots and provisional values. Keep unfinished sections concise until they are studied.
+
+Keep equations in their relevant derivation sections. Do not append separate Maple equation summaries that interrupt the technical narrative. Check that display math uses paired double-dollar delimiters on separate lines and that diagram labels do not overlap symbols or wires before committing.
