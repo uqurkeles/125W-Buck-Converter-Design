@@ -1,0 +1,60 @@
+# Project roadmap
+
+## Phase 1: Power stage
+- [x] 1.1 Design requirements and operating limits (CALC-001)
+- [x] 1.2 Topology comparison (CALC-002, preliminary decision DD-001)
+- [x] 1.3.1 Switching states
+- [x] 1.3.2 Inductor volt-second balance (CALC-003)
+- [x] 1.3.3 Capacitor charge balance (CALC-004)
+- [x] 1.3.4 Current and voltage waveforms
+- [ ] 1.4 Switching frequency selection
+- [ ] 1.5 Output inductor sizing and CCM boundary
+- [ ] 1.6 Output capacitor sizing, ESR and ESL
+- [ ] 1.7 Semiconductor selection and electrical stresses
+- [ ] 1.8 Input filter design and damping
+- [ ] 1.9 Switching simulation
+
+## Phase 2: Magnetics and thermal design
+- [ ] Core and material selection
+- [ ] Output inductor winding and air gap
+- [ ] Input filter inductor design
+- [ ] Copper and core losses
+- [ ] Loss budget and efficiency
+- [ ] Thermal design and heatsink selection
+
+## Phase 3: Modeling and control
+- [ ] DC equivalent circuit including losses
+- [ ] Small-signal averaged model
+- [ ] Transfer functions and impedances
+- [ ] Frequency response
+- [ ] Compensator design
+- [ ] Input filter interaction
+- [ ] Closed-loop stability and transient simulations
+
+## Phase 4: Analog circuit design
+- [ ] Auxiliary supplies and reference
+- [ ] Op-amp compensator
+- [ ] Oscillator and PWM comparator
+- [ ] High-side gate driver
+- [ ] Voltage and current sensing
+- [ ] Protection and soft start
+- [ ] Complete circuit simulation
+
+## Phase 5: PCB
+- [ ] Final component selection and BOM
+- [ ] Altium schematic
+- [ ] Stackup and layout
+- [ ] EMI and thermal review
+- [ ] Manufacturing and assembly
+- [ ] Board bring-up
+
+## Phase 6: Validation
+- [ ] Steady-state operating range
+- [ ] Ripple measurements
+- [ ] Efficiency measurements
+- [ ] Load transient and input surge tests
+- [ ] Thermal and protection tests
+- [ ] Requirements verification
+- [ ] Final report
+
+Current task: 1.4 Switching frequency selection. Completed analytical steps do not imply that the converter requirements have been verified.

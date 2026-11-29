@@ -1,0 +1,21 @@
+# Project guidelines
+
+## Learning and design
+
+I study the Colorado Boulder Power Electronics courses and Erickson's Fundamentals of Power Electronics alongside this project. I solve the relevant problems and apply the same methods to the converter. Previous calculations are useful references, not final decisions.
+
+For each step, record the physical reasoning, equations, numerical calculations, alternatives, decision and verification method. Keep requirements, assumptions and derived values separate. Calculate component stresses when selecting actual components. No integrated buck or PWM controller is planned; a separate gate driver is allowed. Design the inductors instead of selecting ready-wound parts.
+
+## Documentation
+
+The main report is Documentation/Design_Report.qmd. Use Quarto, Typst and VS Code. Update the report as each step is completed, not at the end of the project. Render a PDF at major milestones. Store figures in Documentation/Figures.
+
+Explain the physical meaning of equations and use circuit diagrams, waveforms and plots where useful. Tables summarize rather than replace the explanation. Record calculation IDs, design decisions, assumptions, sources and validation status. Include Maple calculations, LTspice waveforms, MATLAB plots, Altium schematic and PCB images, BOM and measured results as they become available. Keep archived simulations separate from current design evidence.
+
+## Writing
+
+Use plain, natural technical English. Write in the first person where it helps explain a decision. Avoid em dashes, marketing language, unnecessary headings and inflated claims. Do not describe unperformed tests as completed. Distinguish analytical predictions, simulations and measurements.
+
+## Version control
+
+Commit meaningful changes at the end of each completed step. Update the roadmap and report together. Use issues for unresolved technical questions. Do not commit credentials, proprietary material, copyrighted course handouts or restricted component libraries. Link to original references instead.

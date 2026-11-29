@@ -1,0 +1,216 @@
+---
+title: "125 W Buck Converter"
+subtitle: "Engineering Design Report | v0.3 draft"
+lang: en
+format:
+  typst:
+    toc: true
+    number-sections: true
+    papersize: a4
+---
+
+# Power stage design
+
+## Design requirements
+
+The starting point is the MIT 6.622 design project. I am extending the analytical design to include a discrete analog PWM and feedback circuit, custom-wound inductors, PCB development and laboratory testing. The hardware has not been built yet.
+
+| ID | Parameter | Requirement |
+|---|---|---|
+| R01 | Input voltage | 24–36 V |
+| R02 | Input transient | Survive 44 V for up to 1 ms |
+| R03 | Output voltage | 14 V ± 3% |
+| R04 | Output power | 50–125 W, resistive load |
+| R05 | Output voltage during load steps | 14 V ± 20% |
+| R06 | Output ripple | 100 mV p-p maximum |
+| R07 | Source current ripple | 50 mA p-p maximum |
+| R08 | Efficiency | At least 90% across input voltage and load |
+| R09 | Ambient temperature | -20 to +50 °C |
+| R10 | Feedback | Stable across line and load range |
+
+The converter does not have to operate during the 44 V input transient, but it must survive it. The project also specifies 40 °C ambient for heatsink sizing. I will retain the separate 50 °C system ambient limit for review during thermal design.
+
+### CALC-001: Operating limits
+
+The load resistance and current limits are based on the nominal 14 V output. For a resistive load, $P_o=V_o I_o=V_o^2/R$.
+
+| Parameter | Equation | Result |
+|---|---|---:|
+| Minimum load current | $P_{min}/V_o$ | 3.571 A |
+| Maximum load current | $P_{max}/V_o$ | 8.929 A |
+| Minimum resistance | $V_o^2/P_{max}$ | 1.568 Ω |
+| Maximum resistance | $V_o^2/P_{min}$ | 3.920 Ω |
+| Static output limits | $V_o(1\pm0.03)$ | 13.58–14.42 V |
+| Load transient limits | $V_o(1\pm0.20)$ | 11.2–16.8 V |
+| Maximum nominal full-load input power at 90% efficiency | $125/0.9$ | 138.89 W |
+| Full-load loss budget | $125/0.9-125$ | 13.89 W |
+
+The loss budget depends on output power:
+
+$$
+P_{loss,allowed}=P_o\left(\frac{1}{\eta_{min}}-1\right).
+$$
+
+At 50 W the allowed loss is only 5.56 W. The maximum average source current at nominal full load, minimum input voltage and minimum efficiency is $125/(24\times0.9)=5.787$ A. This is not the peak switch current. Actual load currents can differ from the nominal limits as the output voltage varies.
+
+The previous Maple worksheet used 200 kHz and a 20% inductor peak-to-peak ripple target. These are preliminary design assumptions, not MIT requirements. The reference current for the ripple ratio must be defined at inductor sizing.
+
+## Topology selection
+
+I compared asynchronous and synchronous buck converters. In the asynchronous converter the diode carries the inductor current during the OFF interval. In the synchronous converter a second MOSFET takes over most of this current.
+
+### CALC-002: Preliminary conduction losses
+
+For a first comparison I used a constant diode forward drop of 0.6 V and a MOSFET on-state resistance of 10 mΩ. These are illustrative values, not selected components. Assuming ideal CCM and neglecting current ripple,
+
+$$
+D=\frac{V_o}{V_g},\qquad I_o=\frac{P_o}{V_o}
+$$
+
+$$
+P_D=(1-D)V_F I_o,\qquad
+P_{Q2}=(1-D)I_o^2 R_{DS(on)}.
+$$
+
+The squared current in the MOSFET expression comes from resistive loss. Its RMS current over the entire switching period is approximately $I_o\sqrt{1-D}$.
+
+| Input (V) | Load (W) | Duty cycle | Diode (W) | Low-side MOSFET (W) |
+|---:|---:|---:|---:|---:|
+| 24 | 50 | 0.5833 | 0.893 | 0.053 |
+| 24 | 125 | 0.5833 | 2.232 | 0.332 |
+| 36 | 50 | 0.3889 | 1.310 | 0.078 |
+| 36 | 125 | 0.3889 | 3.274 | 0.487 |
+
+At 36 V the diode uses approximately 23.6% of the loss budget at either nominal load. This leaves about 4.25 W at 50 W and 10.62 W at 125 W for all other losses.
+
+**DD-001:** I selected the asynchronous buck as the initial topology because it requires a simpler gate drive circuit. The synchronous topology has lower estimated rectifier conduction losses, but it introduces a second controlled switch and dead-time requirements. The 90% efficiency requirement still needs to be verified using real component models, switching losses and temperature-dependent parameters. The decision is provisional.
+
+## Steady-state analysis
+
+The following derivations assume ideal components, continuous conduction mode (CCM), a resistive load, periodic steady state and small output voltage ripple. The input filter is not included at this stage. Lower-case quantities are instantaneous and upper-case quantities are their steady-state averages. $T_s=1/f_{sw}$ and $D$ is the duty cycle.
+
+### Switching states
+
+![Asynchronous buck circuit. The diode anode is connected to ground and its cathode to the switching node.](Figures/buck-topology.svg){width=90%}
+
+During the ON interval, the switch connects the input to the inductor and the diode blocks. During the OFF interval, the diode conducts and provides a path for the inductor current. The inductor voltage changes sign, so the current rises during ON and falls during OFF.
+
+| Quantity | ON ($DT_s$) | OFF ($(1-D)T_s$) |
+|---|---|---|
+| Inductor voltage | $V_g-v_o(t)$ | $-v_o(t)$ |
+| Capacitor current | $i_L(t)-v_o(t)/R$ | $i_L(t)-v_o(t)/R$ |
+| Power stage input current | $i_L(t)$ | 0 |
+
+### CALC-003: Inductor volt-second balance
+
+Starting from the ideal inductor law,
+
+$$
+\int_0^{T_s}v_L(t)\,dt=L[i_L(T_s)-i_L(0)].
+$$
+
+In periodic steady state the current at the end of the period equals the initial current. The net volt-second area is zero. Using the two switching states,
+
+$$
+D(V_g-V_o)-(1-D)V_o=0
+$$
+
+$$
+\boxed{V_o=DV_g}.
+$$
+
+The ideal CCM duty cycle is therefore 0.5833 at 24 V and 0.3889 at 36 V. At 30 V it is 0.4667. Real semiconductor and winding drops will change the required duty cycle.
+
+### CALC-004: Capacitor charge balance
+
+For an ideal capacitor,
+
+$$
+\int_0^{T_s} i_C(t)\,dt=C[v_C(T_s)-v_C(0)]=0.
+$$
+
+The capacitor receives the same net charge that it returns over a period. Taking the average of the output-node current balance gives
+
+$$
+I_L=I_C+I_o=I_o=\frac{V_o}{R}.
+$$
+
+With small output voltage ripple, the load current is approximately constant and the AC part of the inductor current flows mainly through the capacitor. This is an approximation, since the resistive load also carries some ripple current.
+
+With a triangular CCM inductor current, the average current during the ON interval is $I_L$. The ideal power stage input current is therefore $I_g=DI_L=P_o/V_g$.
+
+| Input (V) | Load (W) | Average inductor current (A) | Average input current (A) |
+|---:|---:|---:|---:|
+| 24 | 50 | 3.571 | 2.083 |
+| 24 | 125 | 8.929 | 5.208 |
+| 36 | 50 | 3.571 | 1.389 |
+| 36 | 125 | 8.929 | 3.472 |
+
+### Current and voltage waveforms
+
+The inductor current slope is $(V_g-V_o)/L$ during ON and $-V_o/L$ during OFF. The peak-to-peak ripple follows from either interval:
+
+$$
+\Delta i_{L,pp}=\frac{(V_g-V_o)DT_s}{L}
+=\frac{V_o(1-D)}{Lf_{sw}}.
+$$
+
+The current limits are $I_L-\Delta i_{L,pp}/2$ and $I_L+\Delta i_{L,pp}/2$. CCM requires the lower current to remain positive. A higher switching frequency or a larger inductance reduces the ripple. At fixed output voltage, the ripple is largest at maximum input voltage.
+
+Erickson often defines the ripple amplitude as half of the peak-to-peak value. I use the subscript pp to make the distinction clear.
+
+The capacitor voltage changes according to $i_C=C\,dv_C/dt$. Approximating the capacitor current as the triangular AC component of the inductor current, the positive charge area has a base of $T_s/2$ and a height of $\Delta i_{L,pp}/2$. Hence,
+
+$$
+\Delta Q=\frac{1}{2}\frac{T_s}{2}\frac{\Delta i_{L,pp}}{2}
+=\frac{T_s\Delta i_{L,pp}}{8}.
+$$
+
+$$
+\boxed{\Delta v_{C,pp}=\frac{\Delta i_{L,pp}}{8f_{sw}C}
+=\frac{V_o(1-D)}{8LCf_{sw}^2}}.
+$$
+
+This is the capacitive contribution only. ESR and ESL will be included during capacitor selection. The converter's current and voltage stresses will be evaluated during component selection after the relevant design parameters are defined.
+
+## Switching frequency selection
+
+Pending. The previous 200 kHz choice will be compared with alternative frequencies based on semiconductor losses, magnetic design, passive component size, ripple and control requirements.
+
+## Remaining power stage design
+
+Inductor sizing, capacitor sizing, semiconductor selection, input filter and switching simulation are pending.
+
+# Magnetics and thermal design
+
+Pending.
+
+# Modeling and control
+
+Pending. The averaged converter model, transfer functions, compensator and stability over the operating range will be developed here.
+
+# Analog control and protection
+
+Pending. This section will cover auxiliary supplies, reference, oscillator, PWM comparator, gate driver, sensing, protection and soft start.
+
+# Schematic and PCB
+
+Pending. Altium schematic, BOM, layout and 3D views will be included when available.
+
+# Verification
+
+No current-design simulation or hardware measurement has been completed in this revision. Historical simulations are not verification of the revised design. All requirements remain open for final verification.
+
+# References
+
+- MIT OpenCourseWare, 6.622 Power Electronics, Spring 2023, Design Project.
+- Robert W. Erickson and Dragan Maksimović, Fundamentals of Power Electronics, 2nd ed., Chapters 2–4.
+- University of Colorado Boulder, Power Electronics Specialization, Introduction to Power Electronics and Converter Circuits.
+
+# Revision history
+
+| Revision | Notes |
+|---|---|
+| 0.1 | Initial report template |
+| 0.2 | Template with historical simulation plots and Altium placeholders |
+| 0.3 draft | GitHub working report for requirements, topology and steady-state analysis. Reconstructed from the completed calculations; original v0.2 source and figures still need to be merged. PDF render not yet checked. |

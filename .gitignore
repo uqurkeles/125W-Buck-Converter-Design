@@ -1,0 +1,25 @@
+# Quarto
+.quarto/
+.quarto_ipynb
+*_files/
+**/Design_Report.pdf
+# Generated LTspice data
+*.raw
+*.log
+# Altium local and generated files
+History/
+__Previews/
+Project Outputs for */
+*.PrjPcbStructure
+*.PcbDocPreview
+*.SchDocPreview
+# Backups and local settings
+*.asv
+*.m~
+*.bak
+*.tmp
+.vscode/
+.DS_Store
+Thumbs.db
+.env
+.env.*
