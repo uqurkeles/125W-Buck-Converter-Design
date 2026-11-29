@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.4.1 draft"
+subtitle: "Engineering Design Report | v0.4.2 draft"
 lang: en
 format:
   typst:
@@ -8,8 +8,8 @@ format:
     number-sections: true
     section-numbering: "1.1.1"
     papersize: a4
-    mainfont: "Cambria"
-    mathfont: "Cambria Math"
+    mainfont: "Libertinus Serif"
+    mathfont: "New Computer Modern Math"
     fontsize: 11pt
     toc-title: Contents
     toc-depth: 3
@@ -19,6 +19,15 @@ format:
 ---
 
 {{< pagebreak >}}
+
+```{=typst}
+#set table(
+  inset: (x: 6pt, y: 5pt),
+  fill: (x, y) => if y == 0 { rgb("edf0f3") } else { white },
+)
+#set table.cell(stroke: 0.45pt + rgb("b5bec6"), inset: (x: 6pt, y: 5pt))
+#show table.cell.where(y: 0): set text(weight: "bold")
+```
 
 # Power stage design
 
@@ -507,3 +516,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.3.1 draft | Expanded physical explanations, full equation derivations, original diagrams and waveforms, and page breaks. Original v0.2 archive still needs to be merged. PDF render not checked in this environment. |
 | 0.3.2 draft | Corrected display math delimiters and ground label positions. Removed the redundant Maple equation summary. |
 | 0.4.1 draft | Restored the v0.3.2 layout after reviewing the v0.4 visual experiment. Changed section numbering to decimal at every level. |
+| 0.4.2 draft | Set Libertinus Serif and New Computer Modern Math. Added consistent grid borders, header shading and cell padding to report tables. |
