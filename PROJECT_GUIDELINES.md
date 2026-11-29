@@ -26,10 +26,6 @@ Start the main report on a fresh page after the contents. Give major completed d
 
 Keep equations in their relevant derivation sections. Do not append separate Maple equation summaries that interrupt the technical narrative. Check that display math uses paired double-dollar delimiters on separate lines and that diagram labels do not overlap symbols or wires before committing.
 
-## Visual standard (v0.4)
+## Layout preference
 
-Use an A4 report with a separate cover, design overview and contents page. Use readable serif body text, sans-serif headings, dark navy and restrained gray accents. Prefer Source Serif 4 and Source Sans 3 when installed; use local fallback fonts otherwise. Keep the math font legible. Use decimal section numbers through level 3 and unnumbered lower-level headings. Number selected final equations using Quarto cross-references, not every intermediate step. Number figures, place captions below them and refer to them in the text. Use consistent current (green), voltage (blue), reference (amber), limit (red) and guide (gray) colors in diagrams. Keep future tasks in ROADMAP.md instead of adding empty sections to the report. Preserve the full derivations, assumptions and evidence. Review the rendered PDF for page breaks, label overlap and equations before calling a revision final.
-
-From the Documentation directory, use:
-
-    quarto preview Design_Report.qmd --to typst
+Keep the simple v0.3.2 report layout, with decimal section numbering at all levels (1.3.1, 1.3.1.1). The v0.4 custom cover and page styling were not adopted. Do not change the body font until a font has been selected after comparing rendered samples. From the Documentation directory, preview with `quarto preview Design_Report.qmd --to typst`.
