@@ -8,7 +8,7 @@ format:
     number-sections: true
     section-numbering: "1.1.1"
     papersize: a4
-    mainfont: "Arial Rounded MT"
+    mainfont: "Corbel"
     mathfont: "Cambria Math"
     fontsize: 11pt
     toc-title: Contents
