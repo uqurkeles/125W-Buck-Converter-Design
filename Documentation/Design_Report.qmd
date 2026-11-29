@@ -1,13 +1,20 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.3 draft"
+subtitle: "Engineering Design Report | v0.3.1 draft"
 lang: en
 format:
   typst:
     toc: true
     number-sections: true
     papersize: a4
+    toc-title: Contents
+    toc-depth: 3
+    margin:
+      x: 2.4cm
+      y: 2.5cm
 ---
+
+{{< pagebreak >}}
 
 # Power stage design
 
@@ -32,7 +39,33 @@ The converter does not have to operate during the 44 V input transient, but it m
 
 ### CALC-001: Operating limits
 
-The load resistance and current limits are based on the nominal 14 V output. For a resistive load, $P_o=V_o I_o=V_o^2/R$.
+The load is resistive, so the current and power are related by Ohm's law:
+
+$
+I_o=\frac{V_o}{R},\qquad P_o=V_oI_o=\frac{V_o^2}{R}.
+$
+
+I start with the nominal output voltage of 14 V. The minimum resistance corresponds to the maximum power, not the minimum power, because reducing resistance increases the current.
+
+$
+I_{o,min}=\frac{50}{14}=3.571\ \mathrm{A},\qquad
+I_{o,max}=\frac{125}{14}=8.929\ \mathrm{A}
+$
+
+$
+R_{min}=\frac{14^2}{125}=1.568\ \Omega,\qquad
+R_{max}=\frac{14^2}{50}=3.920\ \Omega
+$
+
+The static tolerance of 3% means an allowed deviation of $14(0.03)=0.42$ V. During the specified load steps the allowed deviation increases to $14(0.20)=2.8$ V. These limits are different from the 100 mV switching ripple requirement.
+
+The efficiency definition is
+
+$
+\eta=\frac{P_o}{P_{in}}=\frac{P_o}{P_o+P_{loss}}.
+$
+
+At full load and the minimum permitted efficiency, $P_{in}=125/0.9=138.89$ W and $P_{loss}=138.89-125=13.89$ W. The loss budget includes every part of the converter, including the control supply.
 
 | Parameter | Equation | Result |
 |---|---|---:|
@@ -55,9 +88,15 @@ At 50 W the allowed loss is only 5.56 W. The maximum average source current at n
 
 The previous Maple worksheet used 200 kHz and a 20% inductor peak-to-peak ripple target. These are preliminary design assumptions, not MIT requirements. The reference current for the ripple ratio must be defined at inductor sizing.
 
+{{< pagebreak >}}
+
 ## Topology selection
 
 I compared asynchronous and synchronous buck converters. In the asynchronous converter the diode carries the inductor current during the OFF interval. In the synchronous converter a second MOSFET takes over most of this current.
+
+![Comparison of asynchronous and synchronous power stages. The ideal switch symbol represents the high-side MOSFET.](Figures/topology-comparison.svg){#fig-topologies width=100%}
+
+Both have the same ideal CCM conversion ratio. The difference is how the inductor current continues when the high-side switch is OFF. The synchronous circuit reduces the voltage drop in this path, but the two switches must never conduct at the same time. This requires complementary gate signals and dead time. The asynchronous circuit avoids that particular control problem, although diode reverse recovery and switch commutation still need attention.
 
 ### CALC-002: Preliminary conduction losses
 
@@ -72,7 +111,37 @@ P_D=(1-D)V_F I_o,\qquad
 P_{Q2}=(1-D)I_o^2 R_{DS(on)}.
 $$
 
-The squared current in the MOSFET expression comes from resistive loss. Its RMS current over the entire switching period is approximately $I_o\sqrt{1-D}$.
+The instantaneous diode loss is $p_D(t)=V_Fi_D(t)$. Its current is approximately $I_o$ during the OFF interval and zero during ON. Averaging over the full switching period gives
+
+$
+P_D=\frac{1}{T_s}\int_{DT_s}^{T_s}V_F I_o\,dt
+=(1-D)V_F I_o.
+$
+
+For the MOSFET, the instantaneous conduction loss is $p_{Q2}(t)=i_{Q2}^2(t)R_{DS(on)}$. This is why current must be squared before taking its average.
+
+$
+I_{Q2,rms}=\sqrt{\frac{1}{T_s}\int_{DT_s}^{T_s} I_o^2\,dt}
+=I_o\sqrt{1-D}
+$
+
+$
+P_{Q2}=I_{Q2,rms}^2R_{DS(on)}
+=(1-D)I_o^2R_{DS(on)}.
+$
+
+For example, at 24 V and 50 W, $D=14/24=0.58333$ and $I_o=50/14=3.5714$ A.
+
+$
+P_D=(1-0.58333)(0.6)(3.5714)=0.893\ \mathrm{W}
+$
+
+$
+P_{Q2}=(1-0.58333)(3.5714)^2(0.010)
+=0.05315\ \mathrm{W}
+$
+
+The same method gives the other three operating points.
 
 | Input (V) | Load (W) | Duty cycle | Diode (W) | Low-side MOSFET (W) |
 |---:|---:|---:|---:|---:|
@@ -81,9 +150,13 @@ The squared current in the MOSFET expression comes from resistive loss. Its RMS 
 | 36 | 50 | 0.3889 | 1.310 | 0.078 |
 | 36 | 125 | 0.3889 | 3.274 | 0.487 |
 
+![Calculated conduction losses in the freewheeling path. Switching, gate-drive and other circuit losses are excluded.](Figures/topology-losses.svg){#fig-topology-losses width=92%}
+
 At 36 V the diode uses approximately 23.6% of the loss budget at either nominal load. This leaves about 4.25 W at 50 W and 10.62 W at 125 W for all other losses.
 
 **DD-001:** I selected the asynchronous buck as the initial topology because it requires a simpler gate drive circuit. The synchronous topology has lower estimated rectifier conduction losses, but it introduces a second controlled switch and dead-time requirements. The 90% efficiency requirement still needs to be verified using real component models, switching losses and temperature-dependent parameters. The decision is provisional.
+
+{{< pagebreak >}}
 
 ## Steady-state analysis
 
@@ -93,51 +166,190 @@ The following derivations assume ideal components, continuous conduction mode (C
 
 ![Asynchronous buck circuit. The diode anode is connected to ground and its cathode to the switching node.](Figures/buck-topology.svg){width=90%}
 
-During the ON interval, the switch connects the input to the inductor and the diode blocks. During the OFF interval, the diode conducts and provides a path for the inductor current. The inductor voltage changes sign, so the current rises during ON and falls during OFF.
+The two switching states follow from the positions of the switch and diode. I use the positive inductor voltage reference from the switching node to the output, and the positive capacitor current reference from the output node toward ground.
+
+#### State 1: MOSFET ON
+
+![ON state. The source supplies the inductor and output. The diode blocks.](Figures/state-on.svg){#fig-state-on width=95%}
+
+The switch is closed for $DT_s$. The switching node is connected to the positive input terminal. The diode is reverse-biased, because its cathode is at the input voltage and its anode is at ground.
+
+Kirchhoff's voltage law (KVL) around the input and output loop gives
+
+$$
+V_g-v_L(t)-v_o(t)=0.
+$$
+
+Rearranging and applying the small ripple approximation gives
+
+$$
+v_L(t)=V_g-v_o(t)\approx V_g-V_o.
+$$
+
+Since $V_g>V_o$, the inductor voltage is positive and its current increases. The input current is $i_g=i_L$. At the output node, Kirchhoff's current law (KCL) gives
+
+$$
+i_L(t)=i_C(t)+\frac{v_o(t)}{R}
+$$
+
+$$
+i_C(t)=i_L(t)-\frac{v_o(t)}{R}.
+$$
+
+The capacitor can charge or discharge even during ON. Its current depends on whether the inductor current is above or below the load current.
+
+#### State 2: MOSFET OFF
+
+![OFF state. The diode provides a path for the positive inductor current. The source is disconnected from the power stage.](Figures/state-off.svg){#fig-state-off width=95%}
+
+The switch opens for $(1-D)T_s$. The inductor current cannot change instantaneously, so the switching node falls until the ideal diode conducts. The current flows from ground through the diode, inductor and output.
+
+KVL now gives
+
+$$
+v_L(t)+v_o(t)=0
+$$
+
+$$
+v_L(t)=-v_o(t)\approx -V_o.
+$$
+
+The negative voltage causes the inductor current to decrease, but it remains positive in CCM. The source current is zero. The output-node current balance has not changed, so the capacitor equation is identical to that in the ON state.
 
 | Quantity | ON ($DT_s$) | OFF ($(1-D)T_s$) |
 |---|---|---|
+| Switch | Conducting | Blocking |
+| Diode | Blocking | Conducting |
 | Inductor voltage | $V_g-v_o(t)$ | $-v_o(t)$ |
 | Capacitor current | $i_L(t)-v_o(t)/R$ | $i_L(t)-v_o(t)/R$ |
 | Power stage input current | $i_L(t)$ | 0 |
+| Inductor current | Rising | Falling |
 
 ### CALC-003: Inductor volt-second balance
 
-Starting from the ideal inductor law,
+The aim is to find the average output voltage without first choosing an inductance or capacitance. The inductor law is
+
+$$
+v_L(t)=L\frac{di_L(t)}{dt}.
+$$
+
+Integrating over a switching period,
 
 $$
 \int_0^{T_s}v_L(t)\,dt=L[i_L(T_s)-i_L(0)].
 $$
 
-In periodic steady state the current at the end of the period equals the initial current. The net volt-second area is zero. Using the two switching states,
+Periodic steady state means the waveform repeats each period. If the current at the end of a period were higher than at the beginning, the current would keep drifting upward rather than repeating. Therefore $i_L(T_s)=i_L(0)$ and
 
 $$
-D(V_g-V_o)-(1-D)V_o=0
+\frac{1}{T_s}\int_0^{T_s}v_L(t)\,dt=0.
+$$
+
+![Positive and negative volt-second areas for an example with 36 V input, 14 V output and a provisional 200 kHz switching frequency. The areas have equal magnitude.](Figures/volt-second.svg){#fig-volt-second width=92%}
+
+The positive and negative voltage areas must cancel. With the small ripple approximation, the ON and OFF voltages can be treated as constant:
+
+$$
+(V_g-V_o)DT_s+(-V_o)(1-D)T_s=0.
+$$
+
+Dividing by $T_s$ and expanding the brackets,
+
+$$
+DV_g-DV_o-V_o+DV_o=0
 $$
 
 $$
-\boxed{V_o=DV_g}.
+\boxed{V_o=DV_g},\qquad M(D)=\frac{V_o}{V_g}=D.
 $$
 
-The ideal CCM duty cycle is therefore 0.5833 at 24 V and 0.3889 at 36 V. At 30 V it is 0.4667. Real semiconductor and winding drops will change the required duty cycle.
+Neither $L$, $C$, $R$ nor the switching frequency appears in this ideal CCM conversion ratio. Those quantities still determine ripple, conduction mode and dynamic response.
+
+| Input voltage | Calculation | Duty cycle |
+|---:|---|---:|
+| 24 V | $14/24$ | 0.58333 |
+| 30 V | $14/30$ | 0.46667 |
+| 36 V | $14/36$ | 0.38889 |
+
+![Duty cycle required to maintain a nominal 14 V output in ideal CCM.](Figures/duty-range.svg){#fig-duty-range width=88%}
+
+The required duty cycle decreases as input voltage rises. In a real converter, the controller also compensates for voltage drops in the diode, MOSFET and inductor.
 
 ### CALC-004: Capacitor charge balance
 
-For an ideal capacitor,
+The inductor analysis gave the voltage relationship. The capacitor charge balance gives the average current relationship.
 
 $$
-\int_0^{T_s} i_C(t)\,dt=C[v_C(T_s)-v_C(0)]=0.
+i_C(t)=C\frac{dv_C(t)}{dt}.
 $$
 
-The capacitor receives the same net charge that it returns over a period. Taking the average of the output-node current balance gives
+Integrating over one switching period,
 
 $$
-I_L=I_C+I_o=I_o=\frac{V_o}{R}.
+\int_0^{T_s}i_C(t)\,dt=C[v_C(T_s)-v_C(0)].
 $$
 
-With small output voltage ripple, the load current is approximately constant and the AC part of the inductor current flows mainly through the capacitor. This is an approximation, since the resistive load also carries some ripple current.
+In periodic steady state the capacitor voltage returns to its initial value. The net transferred charge is zero, not the instantaneous current:
 
-With a triangular CCM inductor current, the average current during the ON interval is $I_L$. The ideal power stage input current is therefore $I_g=DI_L=P_o/V_g$.
+$$
+I_C=\frac{1}{T_s}\int_0^{T_s}i_C(t)\,dt=0.
+$$
+
+Applying the average operator to the output-node KCL equation,
+
+$$
+i_L(t)=i_C(t)+i_o(t)
+$$
+
+$$
+I_L=I_C+I_o=0+I_o
+$$
+
+$$
+\boxed{I_L=I_o=\frac{V_o}{R}}.
+$$
+
+This explains why the DC component of the inductor current equals the load current. The inductor current also contains a zero-average AC component:
+
+$$
+i_L(t)=I_L+\widetilde{i}_L(t).
+$$
+
+If the output voltage ripple is small, the ripple current in the resistive load is also small. Hence
+
+$$
+i_C(t)=i_L(t)-i_o(t)\approx i_L(t)-I_o
+=\widetilde{i}_L(t).
+$$
+
+![Inductor, load and capacitor currents under the small ripple approximation. Vertical scales are illustrative, not calculated component values.](Figures/current-components.svg){#fig-current-components width=92%}
+
+The capacitor carries approximately the AC component. The exact relation is $i_C=i_L-i_o$; the load is not perfectly ripple-free.
+
+The input current is different because the switch disconnects the source during OFF:
+
+$$
+i_g(t)=
+\begin{cases}
+i_L(t), & 0\le t<DT_s,\\
+0, & DT_s\le t<T_s.
+\end{cases}
+$$
+
+The average current during the ON interval equals $I_L$ for the ideal triangular CCM waveform. Thus,
+
+$$
+I_g=\frac{1}{T_s}\int_0^{DT_s}i_L(t)\,dt
+\approx\frac{I_LDT_s}{T_s}=DI_L.
+$$
+
+Using $I_L=I_o$ and $D=V_o/V_g$,
+
+$$
+\boxed{I_g=DI_o=\frac{P_o}{V_g}}.
+$$
+
+The ideal power balance gives the same result: $V_gI_g=V_oI_o=P_o$. In the real converter, input power and average input current will be higher for the same output power.
 
 | Input (V) | Load (W) | Average inductor current (A) | Average input current (A) |
 |---:|---:|---:|---:|
@@ -148,30 +360,116 @@ With a triangular CCM inductor current, the average current during the ON interv
 
 ### Current and voltage waveforms
 
-The inductor current slope is $(V_g-V_o)/L$ during ON and $-V_o/L$ during OFF. The peak-to-peak ripple follows from either interval:
+#### Inductor current ripple
+
+The inductor voltage determines the rate of current change:
 
 $$
-\Delta i_{L,pp}=\frac{(V_g-V_o)DT_s}{L}
-=\frac{V_o(1-D)}{Lf_{sw}}.
+\frac{di_L}{dt}=\frac{v_L}{L}.
 $$
 
-The current limits are $I_L-\Delta i_{L,pp}/2$ and $I_L+\Delta i_{L,pp}/2$. CCM requires the lower current to remain positive. A higher switching frequency or a larger inductance reduces the ripple. At fixed output voltage, the ripple is largest at maximum input voltage.
-
-Erickson often defines the ripple amplitude as half of the peak-to-peak value. I use the subscript pp to make the distinction clear.
-
-The capacitor voltage changes according to $i_C=C\,dv_C/dt$. Approximating the capacitor current as the triangular AC component of the inductor current, the positive charge area has a base of $T_s/2$ and a height of $\Delta i_{L,pp}/2$. Hence,
+During ON the current increases with the slope $(V_g-V_o)/L$. Multiplying this slope by the time interval $DT_s$ gives the change in current:
 
 $$
-\Delta Q=\frac{1}{2}\frac{T_s}{2}\frac{\Delta i_{L,pp}}{2}
+\Delta i_{L,pp}=\frac{V_g-V_o}{L}DT_s.
+$$
+
+During OFF the slope is $-V_o/L$ and the duration is $(1-D)T_s$. The magnitude of the decrease is
+
+$$
+\Delta i_{L,pp}=\frac{V_o}{L}(1-D)T_s.
+$$
+
+The rise and fall must be equal in periodic steady state. Substituting $T_s=1/f_{sw}$ yields
+
+$$
+\boxed{\Delta i_{L,pp}=\frac{V_o(1-D)}{Lf_{sw}}}.
+$$
+
+![Voltage and current waveforms over two switching periods. The vertical current amplitude is illustrative because inductance has not been selected.](Figures/switching-waveforms.svg){#fig-switching-waveforms width=94%}
+
+The inductor current is continuous even though the inductor voltage changes abruptly. The input current, however, switches between the inductor current and zero. This is why an input filter will be necessary.
+
+The mean of the triangular current is halfway between its minimum and maximum:
+
+$$
+I_{L,min}=I_L-\frac{\Delta i_{L,pp}}{2},
+\qquad
+I_{L,max}=I_L+\frac{\Delta i_{L,pp}}{2}.
+$$
+
+The CCM assumption requires $I_{L,min}>0$. At a fixed output voltage, increasing input voltage reduces duty cycle and increases ripple. A larger inductance or higher switching frequency reduces ripple. Changing the load mainly shifts the mean current in ideal CCM, so light load is critical for the conduction-mode boundary.
+
+Erickson often uses $\Delta i_L$ for the ripple amplitude measured from the mean to the peak. I use $\Delta i_{L,pp}$ for the full peak-to-peak ripple:
+
+$$
+\Delta i_{L,pp}=2\Delta i_L.
+$$
+
+#### Output voltage ripple
+
+The capacitor law can also be written as
+
+$$
+v_C(t_b)-v_C(t_a)=\frac{1}{C}\int_{t_a}^{t_b}i_C(t)\,dt.
+$$
+
+The sign of $i_C$ tells us whether the capacitor voltage is rising or falling. A positive current charges it; a negative current discharges it. The minimum and maximum capacitor voltages occur where the capacitor current crosses zero.
+
+![The shaded positive area under the capacitor current is the charge gained between its minimum and maximum voltage. The lower waveform is the time integral of the upper waveform, not a copy of the current waveform.](Figures/capacitor-charge.svg){#fig-capacitor-charge width=95%}
+
+Let $t_a=DT_s/2$ be the first zero crossing, halfway through ON. The second crossing occurs halfway through OFF at
+
+$$
+t_b=DT_s+\frac{(1-D)T_s}{2}.
+$$
+
+The length of the charging interval is therefore
+
+$$
+t_b-t_a=\frac{DT_s+(1-D)T_s}{2}=\frac{T_s}{2}.
+$$
+
+Even though the upward and downward slopes of the triangular current can be different, its positive area is a triangle with base $T_s/2$ and height $\Delta i_{L,pp}/2$. The charge added is
+
+$$
+\Delta Q=\frac{1}{2}\underbrace{\frac{T_s}{2}}_{\text{base}}
+\underbrace{\frac{\Delta i_{L,pp}}{2}}_{\text{height}}
 =\frac{T_s\Delta i_{L,pp}}{8}.
 $$
 
+Since $\Delta Q=C\Delta v_{C,pp}$,
+
 $$
-\boxed{\Delta v_{C,pp}=\frac{\Delta i_{L,pp}}{8f_{sw}C}
-=\frac{V_o(1-D)}{8LCf_{sw}^2}}.
+\Delta v_{C,pp}=\frac{\Delta Q}{C}
+=\frac{T_s\Delta i_{L,pp}}{8C}
 $$
 
-This is the capacitive contribution only. ESR and ESL will be included during capacitor selection. The converter's current and voltage stresses will be evaluated during component selection after the relevant design parameters are defined.
+$$
+\boxed{\Delta v_{C,pp}=\frac{\Delta i_{L,pp}}{8f_{sw}C}}.
+$$
+
+Substituting the inductor ripple expression gives the equivalent result
+
+$$
+\boxed{\Delta v_{C,pp}=\frac{V_o(1-D)}{8LCf_{sw}^2}}.
+$$
+
+This is the ripple of an ideal capacitor, not the full terminal voltage ripple of a real output capacitor. ESR creates an additional voltage drop proportional to capacitor current, and ESL adds a term proportional to its rate of change. These terms will be considered during capacitor sizing.
+
+#### Equations for the Maple worksheet
+
+| Quantity | Equation |
+|---|---|
+| Inductor ON slope | $(V_g-V_o)/L$ |
+| Inductor OFF slope | $-V_o/L$ |
+| Inductor ripple | $V_o(1-D)/(Lf_{sw})$ |
+| Minimum current | $I_L-\Delta i_{L,pp}/2$ |
+| Maximum current | $I_L+\Delta i_{L,pp}/2$ |
+| Ripple ratio | $\Delta i_{L,pp}/I_L$ |
+| Ideal capacitor ripple | $\Delta i_{L,pp}/(8f_{sw}C)$ |
+
+The current and voltage stresses will be revisited during component selection. No inductance, capacitance or frequency has been finalized yet.
 
 ## Switching frequency selection
 
@@ -213,4 +511,5 @@ No current-design simulation or hardware measurement has been completed in this 
 |---|---|
 | 0.1 | Initial report template |
 | 0.2 | Template with historical simulation plots and Altium placeholders |
-| 0.3 draft | GitHub working report for requirements, topology and steady-state analysis. Reconstructed from the completed calculations; original v0.2 source and figures still need to be merged. PDF render not yet checked. |
+| 0.3 draft | GitHub working report for requirements, topology and steady-state analysis. |
+| 0.3.1 draft | Expanded physical explanations, full equation derivations, original diagrams and waveforms, and page breaks. Original v0.2 archive still needs to be merged. PDF render not checked in this environment. |
