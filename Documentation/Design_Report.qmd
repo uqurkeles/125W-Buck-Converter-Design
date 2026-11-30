@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5 draft"
+subtitle: "Engineering Design Report | v0.5.1 draft"
 lang: en
 format:
   typst:
@@ -467,7 +467,7 @@ $$
 
 This is the ripple of an ideal capacitor, not the full terminal voltage ripple of a real output capacitor. ESR creates an additional voltage drop proportional to capacitor current, and ESL adds a term proportional to its rate of change. These terms will be considered during capacitor sizing.
 
-The current and voltage stresses will be revisited during component selection. No inductance, capacitance or frequency has been finalized yet.
+The current and voltage stresses will be revisited during component selection. No inductance or capacitance has been finalized at this point in the derivation.
 
 {{< pagebreak >}}
 
@@ -475,39 +475,59 @@ The current and voltage stresses will be revisited during component selection. N
 
 Study references: Erickson and Maksimović, Chapters 2 and 4; Converter Circuits, switch realization. Magnetic design and core-loss calculations will follow in the magnetics phase.
 
+### Physical effect of switching frequency
+
+The MOSFET ON and OFF intervals are $DT_s$ and $(1-D)T_s$, where $T_s=1/f_{sw}$. Increasing the switching frequency reduces the time available for the inductor current to rise and fall. For unchanged L and C, the ripple relationships derived in Section 1.3 are
+
+$$
+\Delta i_{L,pp}\propto\frac{1}{f_{sw}},
+\qquad
+\Delta v_{C,pp}\propto\frac{1}{f_{sw}^2}.
+$$
+
+![Inductor current and ideal capacitor voltage ripple at 100 and 200 kHz with the same inductance, capacitance and operating point. Both traces use the same normalized time and vertical scales within each panel.](Figures/frequency-ripple-waveforms.svg){#fig-frequency-ripple width=95%}
+
+Doubling the switching frequency halves the inductor current ripple and reduces the ideal capacitive voltage ripple to one quarter, provided the passive components remain unchanged.
+
+I can therefore either keep the same passive components and improve ripple performance, or reduce their electrical values while maintaining the ripple target. If I reduce L in inverse proportion to frequency to maintain the same current ripple, the required ideal C for the same voltage ripple also falls in inverse proportion to frequency.
+
+Higher frequency can improve power density, but it increases the number of switching transitions per second. It also affects magnetic core and winding losses, gate-drive requirements and EMI. The aim is to find a practical compromise, not simply to maximize switching frequency.
+
+![Conceptual trade-off between passive component requirements and switching-related losses. The curves illustrate competing design objectives; they are not measured or optimized costs for this converter.](Figures/frequency-concept-tradeoff.svg){#fig-frequency-tradeoff width=88%}
+
 ### CALC-005: Frequency and passive component requirements
 
 The switching frequency determines how long the inductor current can rise and fall during each cycle. With fixed input and output voltages and fixed L and C, the ideal peak-to-peak inductor current ripple decreases in proportion to the inverse of frequency; the ideal capacitive voltage ripple decreases in proportion to the inverse square of frequency.
 
-$
+$$
 \Delta i_{L,pp}=\frac{V_o(1-D)}{Lf_{sw}},
 \qquad
 \Delta v_{C,pp}=\frac{V_o(1-D)}{8LCf_{sw}^2}.
-$
+$$
 
 For a frequency comparison, I temporarily set the peak-to-peak current ripple to 20% of the nominal full-load current at the maximum normal input voltage. This is a comparison assumption, not a final ripple specification.
 
-$
+$$
 D_{min}=\frac{14}{36}=0.388889,
 \qquad I_{o,max}=\frac{125}{14}=8.92857\ \mathrm{A}
-$
+$$
 
-$
+$$
 \Delta i_{L,pp}=0.2 I_{o,max}=1.78571\ \mathrm{A}.
-$
+$$
 
 Rearranging the inductor ripple equation,
 
-$
+$$
 L=\frac{V_o(1-D_{min})}{f_{sw}\Delta i_{L,pp}}.
-$
+$$
 
 For example, at 50 kHz,
 
-$
+$$
 L=\frac{14(1-14/36)}{50\times10^3\times1.78571}
 =95.82\ \mu\mathrm{H}.
-$
+$$
 
 | Frequency (kHz) | Required inductance (µH) |
 |---:|---:|
@@ -518,82 +538,138 @@ $
 
 Higher frequency reduces the inductance required for the same ripple. It does not necessarily reduce physical volume in the same proportion: the core, winding, saturation and thermal constraints must still be considered.
 
+![Required inductance versus frequency at 36 V input and 20% full-load peak-to-peak ripple. The four candidate frequencies are marked.](Figures/frequency-inductance.svg){#fig-frequency-inductance width=88%}
+
+At 200 kHz, the required inductance is approximately one quarter of that at 50 kHz. The next step is to determine the additional switching loss associated with this reduction.
+
 ### CALC-006: Switching transition losses
 
 An ideal switch never carries current while supporting voltage. A real MOSFET has finite switching transitions during which drain current and drain-source voltage overlap.
 
-$
+$$
 p(t)=v_{DS}(t)i_D(t)
-$
+$$
 
-$
+$$
 E_{on}=\int_{\mathrm{turn-on}}v_{DS}(t)i_D(t)\,dt,
 \qquad
 E_{off}=\int_{\mathrm{turn-off}}v_{DS}(t)i_D(t)\,dt.
-$
+$$
 
 ![Simplified hard-switching transitions. The shaded triangular areas represent switching energy in a sequential linear current and voltage transition model.](Figures/switching-transition-loss.svg){#fig-transition-loss width=92%}
 
+The idealized switch passes through four states:
+
+| State | Drain-source voltage | Drain current |
+|---|---|---|
+| OFF | High | Approximately zero |
+| Turn-on | Falls | Rises |
+| ON | Low | High |
+| Turn-off | Rises | Falls |
+
+During turn-on, current first rises while the voltage is still high, then the voltage falls while current is approximately constant. The reverse process occurs at turn-off. In this sequential linear approximation, each transition has two triangular power areas. The total area for a transition can be written as one triangle with the effective combined duration.
+
+$$
+E_{on}\approx\frac{1}{2}V_{DS}I_Dt_{on},
+\qquad
+E_{off}\approx\frac{1}{2}V_{DS}I_Dt_{off}.
+$$
+
 With one turn-on and one turn-off per cycle,
 
-$
+$$
 P_{sw}=f_{sw}(E_{on}+E_{off}).
-$
+$$
 
 For a first-order estimate, I use triangular voltage-current overlap and effective total overlap durations for each transition:
 
-$
+$$
 E_{sw}\approx\frac{1}{2}V_{DS}I_D(t_{on}+t_{off}).
-$
+$$
 
 This model assumes sequential linear current and voltage transitions. The durations are not gate propagation delays, and the model is not equivalent to assuming simultaneous linear voltage and current ramps over the same interval. Actual energy depends on the MOSFET, driver, diode and parasitic elements.
 
 The provisional values are 36 V blocking voltage, 8.92857 A switching current and 20 ns effective overlap duration for each transition. The inductor ripple and diode forward drop are neglected here.
 
-$
+$$
 E_{sw}\approx\frac{1}{2}(36)(8.92857)(40\times10^{-9})
 =6.429\ \mu\mathrm{J}.
-$
+$$
 
 At 200 kHz,
 
-$
+$$
 P_{sw}=6.429\times10^{-6}\times200\times10^3
 =1.286\ \mathrm{W}.
-$
+$$
+
+| Frequency (kHz) | L (µH) | Switching loss (W) | Full-load loss budget used (%) |
+|---:|---:|---:|---:|
+| 50 | 95.82 | 0.321 | 2.31 |
+| 100 | 47.91 | 0.643 | 4.63 |
+| 200 | 23.96 | 1.286 | 9.26 |
+| 500 | 9.58 | 3.214 | 23.14 |
+
+![Estimated MOSFET switching loss for the four candidate frequencies with 6.429 µJ per cycle.](Figures/frequency-switching-loss.svg){#fig-frequency-switch-loss width=88%}
+
+At 500 kHz, approximately 23% of the full-load loss budget is already consumed by the MOSFET switching transitions alone. Conduction, rectifier, magnetic and control losses are not included in this figure.
 
 ### CALC-007: Gate-drive losses
 
 The driver must charge the MOSFET gate each cycle. The total gate charge depends on gate voltage, drain voltage and current. For a conventional non-energy-recovering driver, the supply energy per cycle is approximately the total charge multiplied by the drive voltage.
 
-$
+$$
 E_{gate}\approx Q_g V_{drive},
 \qquad
 P_{gate}\approx Q_g V_{drive}f_{sw}.
-$
+$$
+
+The insulated gate does not draw appreciable steady-state DC current. However, a transient current flows when the driver charges or discharges the gate capacitances. The driver voltage is applied between gate and source, not necessarily between gate and system ground. In a high-side buck converter the driver reference follows the switching node.
+
+![Conceptual gate driver, gate resistor and MOSFET with the driver return connected to source. The lower plot shows gate-source voltage and the Miller plateaus during switching. This is an explanatory diagram, not the final high-side driver circuit.](Figures/gate-drive-principle.svg){#fig-gate-drive width=94%}
+
+During the Miller plateau the gate-source voltage changes relatively little while the drain-source voltage changes. The required gate charge is specified at particular drain voltage, drain current and gate-drive voltage conditions. Gate charge and driver current will also influence the actual switching duration.
+
+For a constant drive supply, the delivered energy is the integral of supply voltage with respect to transferred charge:
+
+$$
+E_{gate}=\int_0^{Q_g}V_{drive}\,dq
+=V_{drive}Q_g.
+$$
+
+The gate is charged once per cycle. During discharge the stored energy is dissipated in the conventional driver and gate resistance; a second factor of two must not be applied to the supply-energy estimate.
 
 This loss is distributed among the driver and external and internal gate resistances. It is not all dissipated in the MOSFET junction. Driver quiescent losses and the efficiency of the auxiliary supply are not included.
 
 For comparison only, I assume a total gate charge of 40 nC at a drive voltage of 10 V. These values and the switching durations above are not taken from a selected device.
 
-$
+$$
 E_{gate}=(40\times10^{-9})(10)=0.4\ \mu\mathrm{J}
-$
+$$
 
-$
+$$
 P_{gate,200k}=(0.4\times10^{-6})(200\times10^3)
 =0.080\ \mathrm{W}.
-$
+$$
+
+| Frequency (kHz) | Gate-drive loss (W) |
+|---:|---:|
+| 50 | 0.020 |
+| 100 | 0.040 |
+| 200 | 0.080 |
+| 500 | 0.200 |
+
+At 200 kHz, the average gate charging current drawn from the ideal drive supply is $Q_g f_{sw}=8$ mA, while the instantaneous charging and discharging currents can be much larger. Gate-drive power is relatively small in this example, but a device with higher gate charge may also require a stronger driver to maintain fast transitions.
 
 ### Frequency comparison and design decision
 
 At 36 V input and 125 W output, the earlier diode conduction estimate from CALC-002 is
 
-$
+$$
 P_D=(1-D)V_F I_o
 =(1-14/36)(0.6)(125/14)
 =3.274\ \mathrm{W}.
-$
+$$
 
 The 90% minimum efficiency requirement permits a total loss of 13.889 W at 125 W output. The following table includes only the estimated diode conduction, MOSFET transition and gate-drive losses.
 
@@ -605,6 +681,8 @@ The 90% minimum efficiency requirement permits a total loss of 13.889 W at 125 W
 | 500 | 9.58 | 3.214 | 0.200 | 3.274 | 6.688 | 7.201 |
 
 ![Frequency trade-off under the stated comparison assumptions. Required inductance falls with frequency, while the modeled switching and gate-drive losses rise.](Figures/frequency-comparison.svg){#fig-frequency-comparison width=100%}
+
+![Partial calculated losses and remaining full-load loss budget at each candidate frequency. All bars sum to the allowed 13.889 W; the remaining portion is not an estimate of actual unmodeled losses.](Figures/frequency-loss-budget.svg){#fig-frequency-budget width=95%}
 
 Increasing frequency from 100 to 200 kHz halves the required inductance while adding approximately 0.683 W in modeled transition and gate-drive losses. Increasing from 200 to 500 kHz reduces inductance by another 60%, but adds approximately 2.05 W. The higher frequency also imposes tighter requirements on the analog PWM, driver and layout.
 
@@ -657,3 +735,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.4.1 draft | Restored the v0.3.2 layout after reviewing the v0.4 visual experiment. Changed section numbering to decimal at every level. |
 | 0.4.2 draft | Set Libertinus Serif and New Computer Modern Math. Added consistent grid borders, header shading and cell padding to report tables. |
 | 0.5 draft | Restored default Quarto typography; completed preliminary frequency comparison (CALC-005 through CALC-007), with 200 kHz as the provisional working frequency (DD-002). |
+| 0.5.1 draft | Restored valid display math throughout Section 1.4 and expanded physical explanations, waveforms, gate-drive diagram and loss comparison plots to match the learning discussion. |

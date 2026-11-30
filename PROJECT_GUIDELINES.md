@@ -29,3 +29,9 @@ Keep equations in their relevant derivation sections. Do not append separate Map
 ## Layout preference
 
 Keep the simple v0.3.2 report layout, with decimal section numbering at all levels (1.3.1, 1.3.1.1). The v0.4 custom cover and page styling were not adopted. Do not change the body font until a font has been selected after comparing rendered samples. From the Documentation directory, preview with `quarto preview Design_Report.qmd --to typst`.
+
+## Incremental teaching and report synchronization (mandatory)
+
+Update the living report in the same conversation turn as each substantive technical explanation, calculation or diagram, not only at the end of a numbered design step. Keep the sequence and level of detail from the teaching discussion, including physical reasoning, intermediate calculations, assumptions, tables and every materially useful circuit diagram, waveform and chart. Translate to natural technical English; preserve the substance. Reproduce interactive charts as labeled static SVGs with clearly specified operating points or illustrative assumptions. Do not replace a set of distinct explanations or plots with one summary chart. When a calculation is an exercise, document the method and mark the numerical result pending until reviewed. Commit each meaningful incremental change and update the roadmap only when the corresponding step is complete.
+
+Before every commit, inspect the entire changed section and verify all math delimiters, figure references and table structure. When substituting text in JavaScript, use a replacement callback or split/join so literal double-dollar display-math delimiters are not interpreted as replacement escapes. Fetch the committed report again and verify zero standalone single-dollar lines and paired display-math fences. If local Quarto rendering is unavailable, explicitly state that PDF rendering remains unverified. Keep the existing default Quarto/Typst typography and table layout.
