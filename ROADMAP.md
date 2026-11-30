@@ -7,7 +7,7 @@
 - [x] 1.3.2 Inductor volt-second balance (CALC-003)
 - [x] 1.3.3 Capacitor charge balance (CALC-004)
 - [x] 1.3.4 Current and voltage waveforms
-- [ ] 1.4 Switching frequency selection
+- [x] 1.4 Preliminary switching frequency selection (CALC-005–007, DD-002: 200 kHz provisional)
 - [ ] 1.5 Output inductor sizing and CCM boundary
 - [ ] 1.6 Output capacitor sizing, ESR and ESL
 - [ ] 1.7 Semiconductor selection and electrical stresses
@@ -57,4 +57,4 @@
 - [ ] Requirements verification
 - [ ] Final report
 
-Current task: 1.4 Switching frequency selection. Completed analytical steps do not imply that the converter requirements have been verified.
+Current task: 1.5 Output inductor sizing and CCM boundary. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.
