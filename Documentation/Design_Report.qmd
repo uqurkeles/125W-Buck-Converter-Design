@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.1 draft"
+subtitle: "Engineering Design Report | v0.5.2 draft"
 lang: en
 format:
   typst:
@@ -690,9 +690,101 @@ Increasing frequency from 100 to 200 kHz halves the required inductance while ad
 
 At light load the total allowable loss falls to 5.556 W. A full loss analysis must cover every required input and load condition, including MOSFET conduction, diode commutation, output capacitance effects, magnetic losses, input filter, auxiliary supply and thermal constraints. The partial full-load budget above is not an efficiency prediction or a verification result.
 
+{{< pagebreak >}}
+
+## Output inductor sizing
+
+Study references: Erickson and Maksimović, Fundamentals of Power Electronics, 2nd ed., Chapter 2 (steady-state analysis) and Chapter 5 (discontinuous conduction mode); the corresponding Introduction to Power Electronics and Converter Circuits lessons and exercises.
+
+With a provisional switching frequency of 200 kHz, I can now determine the electrical requirements of the output inductor. Core material, winding and physical construction will be considered later in the magnetics phase.
+
+### Inductor current ripple ratio
+
+The instantaneous inductor current consists of a DC component and a zero-average AC component caused by switching:
+
+$$
+i_L(t)=I_L+\widetilde{i}_L(t).
+$$
+
+I define the inductor current ripple ratio using the full peak-to-peak current variation divided by the average current:
+
+$$
+\boxed{r_L=\frac{\Delta i_{L,pp}}{I_L}}.
+$$
+
+In ideal continuous conduction mode (CCM), the average inductor current equals the average output current. At nominal full load,
+
+$$
+I_L=I_o=\frac{125}{14}=8.92857\ \mathrm{A}.
+$$
+
+A 20% peak-to-peak ripple ratio means that current rises 10% above and falls 10% below the average. It does not mean a deviation of 20% on each side. The average current is the same for all three ripple candidates at the same output load.
+
+![Inductor current at 36 V input, 125 W output and 200 kHz for three different inductance values giving 10%, 20% and 40% peak-to-peak ripple. The dashed line marks the common average current of 8.929 A.](Figures/inductor-ripple-candidates.svg){#fig-inductor-ripple-candidates width=95%}
+
+The ripple amplitude and current limits follow directly from the definition:
+
+$$
+\Delta i_{L,pp}=r_L I_L
+$$
+
+$$
+I_{L,min}=I_L-\frac{r_LI_L}{2},
+\qquad
+I_{L,max}=I_L+\frac{r_LI_L}{2}.
+$$
+
+### CALC-008: Effect of ripple ratio on required inductance
+
+From the steady-state analysis,
+
+$$
+\Delta i_{L,pp}=\frac{V_o(1-D)}{Lf_{sw}}.
+$$
+
+Substituting the ripple ratio into the previous expression gives
+
+$$
+r_L I_L=\frac{V_o(1-D)}{Lf_{sw}}.
+$$
+
+Solving for inductance,
+
+$$
+\boxed{L=\frac{V_o(1-D)}{f_{sw}r_LI_L}}.
+$$
+
+I compare 10%, 20% and 40% peak-to-peak ripple ratios at the maximum normal input voltage of 36 V, nominal full load of 125 W and provisional switching frequency of 200 kHz. At this operating point, $D=14/36$.
+
+For example, with 20% ripple,
+
+$$
+L=\frac{14(1-14/36)}
+{200\times10^3\times0.20\times(125/14)}
+$$
+
+$$
+\boxed{L=23.956\ \mu\mathrm{H}}.
+$$
+
+Using the same equations for the three candidates gives the following values.
+
+| Parameter | 10% | 20% | 40% |
+|---|---:|---:|---:|
+| Inductance (µH) | 47.91 | 23.96 | 11.98 |
+| Peak-to-peak ripple (A) | 0.893 | 1.786 | 3.571 |
+| Minimum current (A) | 8.482 | 8.036 | 7.143 |
+| Maximum current (A) | 9.375 | 9.821 | 10.714 |
+
+![Required inductance as a function of the target full-load ripple ratio at 36 V input and 200 kHz.](Figures/inductance-vs-ripple-ratio.svg){#fig-inductance-ripple-ratio width=90%}
+
+Increasing the allowable ripple reduces the required inductance. However, it increases the peak current, the AC current carried by the output capacitor and the RMS inductor current. A smaller inductance is therefore not automatically a better choice. Conversely, a larger inductance reduces the rate at which current can change for a given applied voltage, which can limit the converter's response to a load transient.
+
+The candidate values are electrical inductance requirements at one nominal operating point. No ripple ratio or inductance has been finalized. The next step is to evaluate the same candidates at light load and determine the CCM boundary, before comparing RMS currents and inductance tolerance.
+
 ## Remaining power stage design
 
-Inductor sizing, capacitor sizing, semiconductor selection, input filter and switching simulation are pending.
+The light-load CCM check, inductor RMS current and tolerance analysis, capacitor sizing, semiconductor selection, input filter and switching simulation are pending.
 
 # Magnetics and thermal design
 
@@ -717,7 +809,7 @@ No current-design simulation or hardware measurement has been completed in this 
 # References
 
 - MIT OpenCourseWare, 6.622 Power Electronics, Spring 2023, Design Project.
-- Robert W. Erickson and Dragan Maksimović, Fundamentals of Power Electronics, 2nd ed., Chapters 2–4.
+- Robert W. Erickson and Dragan Maksimović, Fundamentals of Power Electronics, 2nd ed., Chapters 2–5.
 - University of Colorado Boulder, Power Electronics Specialization, Introduction to Power Electronics and Converter Circuits.
 
 - Texas Instruments, [How the Switching Frequency Affects the Performance of Buck Converter (SLVAED3A)](https://www.ti.com/lit/an/slvaed3a/slvaed3a.pdf).
@@ -736,3 +828,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.4.2 draft | Set Libertinus Serif and New Computer Modern Math. Added consistent grid borders, header shading and cell padding to report tables. |
 | 0.5 draft | Restored default Quarto typography; completed preliminary frequency comparison (CALC-005 through CALC-007), with 200 kHz as the provisional working frequency (DD-002). |
 | 0.5.1 draft | Restored valid display math throughout Section 1.4 and expanded physical explanations, waveforms, gate-drive diagram and loss comparison plots to match the learning discussion. |
+| 0.5.2 draft | Added the inductor ripple ratio definition and candidate inductance comparison (CALC-008), with current waveforms and inductance-versus-ripple plot. |
