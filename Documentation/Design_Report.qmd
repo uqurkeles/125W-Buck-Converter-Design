@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.11 draft"
+subtitle: "Engineering Design Report | v0.5.12 draft"
 lang: en
 format:
   typst:
@@ -2054,9 +2054,197 @@ A combination of bulk polymer capacitance and small low-inductance ceramic capac
 
 The next step is to evaluate load-transient charge and energy requirements before finalizing capacitance and comparing real capacitor banks.
 
+### Load-transient capacitance sizing
+
+Study references: Erickson and Maksimović, Chapters 2, 7 and 9. The MIT 6.622 design project, page 1 footnote 2 and page 3, specifies that the output remain within 14 V ±20% during transitions between the minimum and maximum resistive loads. This is distinct from the 100 mV peak-to-peak switching ripple requirement.
+
+| Quantity | Value |
+|---|---:|
+| Nominal output voltage | 14 V |
+| Static output voltage limits | 13.58–14.42 V |
+| Transient output voltage limits | 11.2–16.8 V |
+| Minimum nominal load power | 50 W |
+| Maximum nominal load power | 125 W |
+| Load resistance endpoints | 3.92 Ω and 1.568 Ω |
+
+#### Load increase and capacitor charge deficit
+
+At nominal output voltage,
+
+$$
+I_{o,1}=\frac{50}{14}=3.57143\ \mathrm A,
+\qquad
+I_{o,2}=\frac{125}{14}=8.92857\ \mathrm A.
+$$
+
+A resistance step from 3.92 Ω to 1.568 Ω corresponds to the following nominal current step:
+
+$$
+\boxed{\Delta I_o=\frac{125-50}{14}=5.35714\ \mathrm A}.
+$$
+
+Inductor current cannot change instantaneously for finite applied voltage, because
+
+$$
+v_L=L\frac{di_L}{dt}.
+$$
+
+Ignoring switching ripple and parasitic voltage drops for this initial estimate, immediately after the load increase,
+
+$$
+i_C=i_L-i_o\approx3.57143-8.92857=-5.35714\ \mathrm A.
+$$
+
+The negative sign indicates that the capacitor supplies the missing current to the load. The transient current can therefore be much larger than the approximately 0.5 A steady-state RMS current.
+
+![Output-node current distribution immediately following the nominal 50 W to 125 W load increase. The capacitor supplies the current deficit.](Figures/load-step-current-path.svg){#fig-load-step-current-path width=90%}
+
+The feedback circuit detects the falling output voltage and increases duty cycle. I use a simplified two-stage response: during an effective delay $t_d$, the inductor current remains at its initial value; afterward, it ramps linearly to the new nominal load current over $t_r$. These are modeling parameters, not measured controller characteristics.
+
+![Load increase: rectangular charge deficit during the assumed delay, followed by a triangular deficit during the current ramp. The capacitor voltage decreases as charge is removed. Subsequent voltage recovery is not modeled.](Figures/load-step-up.svg){#fig-load-step-up width=90%}
+
+The charge removed from the capacitor during the delay and current ramp is
+
+$$
+\Delta Q_1=\Delta I_o t_d,
+\qquad
+\Delta Q_2=\frac{\Delta I_o t_r}{2}.
+$$
+
+Thus,
+
+$$
+\boxed{\Delta Q=\Delta I_o\left(t_d+\frac{t_r}{2}\right)}.
+$$
+
+Using the capacitor charge-voltage relation,
+
+$$
+\boxed{\left|\Delta V_C\right|=
+\frac{\Delta I_o}{C}\left(t_d+\frac{t_r}{2}\right)}.
+$$
+
+A longer effective control delay increases the charge deficit and the capacitance needed for a specified voltage deviation.
+
+#### CALC-018: Inductor current slew times
+
+Assuming the ideal switch can remain ON throughout the current rise, and approximating the output voltage as 14 V, the positive inductor voltage and current slope are
+
+$$
+v_{L,on}=V_g-V_o,
+\qquad
+\frac{di_L}{dt}=\frac{V_g-V_o}{L}.
+$$
+
+The corresponding nominal current rise time is
+
+$$
+\boxed{t_r\approx\frac{L\Delta I_o}{V_g-V_o}}.
+$$
+
+With the provisional 33 µH nominal inductance and 24 V input,
+
+$$
+t_r=\frac{33\times10^{-6}(5.35714)}{24-14}
+=17.68\ \mu\mathrm s.
+$$
+
+| Input voltage (V) | ON current slope (A/µs) | Nominal rise time (µs) |
+|---:|---:|---:|
+| 24 | 0.303 | 17.68 |
+| 30 | 0.485 | 11.05 |
+| 36 | 0.667 | 8.04 |
+
+The 24 V corner has the smallest positive inductor voltage in this nominal comparison. At 200 kHz, the 17.68 µs rise time corresponds to about 3.54 switching periods.
+
+The calculation assumes maximum available ON time and fixed output voltage. Actual duty limits, including bootstrap refresh and protection constraints, controller dynamics, output voltage variation and actual inductance affect the current slew. A larger inductance slows the response, so the minimum inductance used for steady-state ripple sizing is not the worst case for transient slew. A maximum effective inductance has not yet been established.
+
+#### Load decrease
+
+For a load decrease from 125 W to 50 W, immediately after the idealized step,
+
+$$
+i_C\approx8.92857-3.57143=+5.35714\ \mathrm A.
+$$
+
+The excess current charges the capacitor and raises its voltage. With the switch continuously OFF and the diode conducting, the nominal current slope is
+
+$$
+v_{L,off}=-V_o,
+\qquad
+\frac{di_L}{dt}=-\frac{V_o}{L}.
+$$
+
+The nominal current fall time is
+
+$$
+\boxed{t_f\approx\frac{L\Delta I_o}{V_o}}
+=\frac{33\times10^{-6}(5.35714)}{14}
+=12.63\ \mu\mathrm s.
+$$
+
+![Load decrease: the inductor supplies excess current until it reaches the new load current, increasing capacitor voltage. Subsequent regulation is not modeled.](Figures/load-step-down.svg){#fig-load-step-down width=90%}
+
+The same charge-area expression applies, replacing the rise time with the fall time. With nominal 14 V output and 24 V input, the idealized upward load step has the longer current ramp.
+
+#### CALC-019: Illustrative transient capacitance requirement
+
+The allowed transient deviation from nominal is 2.8 V. Starting from an unfavorable static limit leaves only
+
+$$
+\Delta V_{\mathrm{available}}=2.8-0.42=2.38\ \mathrm V.
+$$
+
+The approximate magnitude of the ESR step, neglecting ESL and treating the current step as the nominal current difference, is
+
+$$
+|\Delta v_{ESR}|\approx\Delta I_oR_{ESR}
+=5.35714(0.0232115)=0.12435\ \mathrm V.
+$$
+
+I provisionally allocate 2 V to the capacitive excursion. The remaining 0.38 V includes the illustrative ESR step and leaves about 0.256 V for other effects. This is a screening allocation, not a verified transient margin. The ESR contribution varies during the ramp and need not peak at the same instant as the capacitive excursion.
+
+Solving the charge-deficit expression for capacitance,
+
+$$
+\boxed{C_{\mathrm{eff,min}}\approx
+\frac{\Delta I_o(t_d+t_r/2)}
+{\Delta V_{C,\mathrm{allowed}}}}.
+$$
+
+With an illustrative 10 µs effective control delay,
+
+$$
+C_{\mathrm{eff,min}}\approx
+\frac{5.35714(10+17.67857/2)\times10^{-6}}{2}
+=50.46237\ \mu\mathrm F.
+$$
+
+The same calculation for several delay assumptions and both load directions gives:
+
+| Effective control delay (µs) | Load increase C (µF) | Load decrease C (µF) |
+|---:|---:|---:|
+| 0 | 23.68 | 16.91 |
+| 5 | 37.07 | 30.30 |
+| 10 | 50.46 | 43.70 |
+| 20 | 77.25 | 70.48 |
+| 50 | 157.61 | 150.84 |
+
+![Capacitance requirement versus effective controller delay, using nominal 33 µH inductance, 24 V input and a 2 V capacitive excursion allocation.](Figures/transient-capacitance-delay.svg){#fig-transient-capacitance-delay width=94%}
+
+For comparison, the idealized voltage excursion with 22.675 µF and 10 µs delay is approximately 4.45 V for the upward load step. This illustrates why steady-state ripple sizing alone does not establish transient suitability.
+
+![Capacitive excursion versus elapsed time for the illustrative 68 µF bank and 10 µs effective delay. The two traces show the magnitude of the excursion for upward and downward load steps.](Figures/transient-capacitance-excursion.svg){#fig-transient-capacitance-excursion width=94%}
+
+For 68 µF effective capacitance, the model gives about 1.484 V droop and 1.285 V rise at the nominal 24 V corner with 10 µs assumed delay. This is an example, not a selected bank.
+
+The actual load is resistive, so its current changes with output voltage during a transient. The present model holds the load current at its nominal endpoint, holds the initial average inductor current during the effective delay, neglects switching-phase variation, and assumes a linear current ramp at the nominal maximum available voltage. It is a preliminary sensitivity calculation, not a rigorous upper or lower bound on actual closed-loop excursion. The 10 µs delay and 2 V capacitive allocation are illustrative. Nonideal device voltage drops, maximum effective inductance, actual controller duty limits and recovery dynamics, ESR, ESL, and large-signal capacitance variation require subsequent verification. The full resistive load steps must be simulated in both directions over the input and tolerance range.
+
+The next task is parallel capacitor-bank impedance and current sharing, followed by provisional component selection. Final capacitance and closed-loop transient verification remain open.
+
 ## Remaining power stage design
 
-Capacitor transient sizing, parallel bank design and selection, semiconductor selection, input filter and switching simulation are pending.
+Parallel capacitor bank design and selection, closed-loop transient verification, semiconductor selection, input filter and switching simulation are pending.
 
 # Magnetics and thermal design
 
@@ -2080,8 +2268,8 @@ No current-design simulation or hardware measurement has been completed in this 
 
 # References
 
-- MIT OpenCourseWare, 6.622 Power Electronics, Spring 2023, Design Project.
-- Robert W. Erickson and Dragan Maksimović, Fundamentals of Power Electronics, 2nd ed., Chapters 2–5 and 13–14.
+- MIT OpenCourseWare, 6.622 Power Electronics, Spring 2023, [Design Project](https://ocw.mit.edu/courses/6-622-power-electronics-spring-2023/mit6_622_s23_designproj.pdf), pp. 1 and 3 for load-transient requirements.
+- Robert W. Erickson and Dragan Maksimović, Fundamentals of Power Electronics, 2nd ed., Chapters 2–5, 7, 9 and 13–14.
 - University of Colorado Boulder, Power Electronics Specialization, Introduction to Power Electronics and Converter Circuits.
 
 - Texas Instruments, [How the Switching Frequency Affects the Performance of Buck Converter (SLVAED3A)](https://www.ti.com/lit/an/slvaed3a/slvaed3a.pdf).
@@ -2117,3 +2305,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.9 draft | Added real capacitor series RLC model, CALC-013 ESR and CALC-014 ESL sizing, combined ripple waveforms and five explanatory figures. |
 | 0.5.10 draft | Added CALC-015 capacitor RMS current and CALC-016 ESR loss, thermal and ripple rating considerations, with four explanatory figures. |
 | 0.5.11 draft | Added CALC-017 effective capacitance derating, dielectric codes, technology comparison and six explanatory figures. |
+| 0.5.12 draft | Added CALC-018 and CALC-019, load-step charge balance, slew time and capacitance sensitivity, with five figures. |

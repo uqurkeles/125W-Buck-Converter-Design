@@ -20,7 +20,8 @@
   - [x] 1.6.3 ESR and ESL contributions (CALC-013 and CALC-014)
   - [x] 1.6.4 Capacitor RMS ripple current and ESR loss (CALC-015–016)
   - [x] 1.6.5 Effective capacitance derating (CALC-017)
-  - [ ] Load transients, parallel capacitor bank and selection
+  - [x] 1.6.6 Preliminary load-transient sizing (CALC-018–019; closed-loop verification pending)
+  - [ ] 1.6.7 Parallel capacitor bank and provisional selection
 - [ ] 1.7 Semiconductor selection and electrical stresses
 - [ ] 1.8 Input filter design and damping
 - [ ] 1.9 Switching simulation
@@ -68,4 +69,4 @@
 - [ ] Requirements verification
 - [ ] Final report
 
-Current task: 1.6.6 Load-transient capacitance sizing. No capacitor technology or part number finalized. Preliminary capacitor bank RMS screening target: 0.65 A at applicable frequency and temperature. Provisional ripple allocation: 50 mV capacitive, 40 mV ESR, 10 mV ESL. Working output inductance: 33 µH nominal, 26.4 µH minimum effective under provisional assumptions. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.
+Current task: 1.6.7 Parallel capacitor bank and provisional selection. Transient example: 50.46 µF effective at 10 µs assumed delay and 2 V capacitive budget; not a final requirement. No capacitor technology or part number finalized. Preliminary capacitor bank RMS screening target: 0.65 A at applicable frequency and temperature. Provisional ripple allocation: 50 mV capacitive, 40 mV ESR, 10 mV ESL. Working output inductance: 33 µH nominal, 26.4 µH minimum effective under provisional assumptions. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.
