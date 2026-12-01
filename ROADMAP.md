@@ -8,12 +8,12 @@
 - [x] 1.3.3 Capacitor charge balance (CALC-004)
 - [x] 1.3.4 Current and voltage waveforms
 - [x] 1.4 Preliminary switching frequency selection (CALC-005–007, DD-002: 200 kHz provisional)
-- [ ] 1.5 Output inductor sizing and CCM boundary
+- [x] 1.5 Preliminary output inductor sizing and CCM boundary
   - [x] 1.5.1 Ripple ratio definition
   - [x] 1.5.2 Candidate inductance comparison (CALC-008)
   - [x] 1.5.3 Light-load ripple and CCM boundary (CALC-009)
   - [x] 1.5.4 RMS current and relative winding losses (CALC-010)
-  - [ ] 1.5.5 Inductance tolerance and initial design decision
+  - [x] 1.5.5 Inductance tolerance and initial design decision (CALC-011, DD-003: 33 µH provisional)
 - [ ] 1.6 Output capacitor sizing, ESR and ESL
 - [ ] 1.7 Semiconductor selection and electrical stresses
 - [ ] 1.8 Input filter design and damping
@@ -62,4 +62,4 @@
 - [ ] Requirements verification
 - [ ] Final report
 
-Current task: 1.5.5 Inductance tolerance and initial design decision. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.
+Current task: 1.6 Output capacitor sizing, ESR and ESL. Working output inductance: 33 µH nominal, 26.4 µH minimum effective under provisional assumptions. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.

@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.6 draft"
+subtitle: "Engineering Design Report | v0.5.7 draft"
 lang: en
 format:
   typst:
@@ -1239,9 +1239,202 @@ Doubling ripple doubles the AC RMS current and quadruples the additional resisti
 
 The next step is to check inductance tolerance, bias and operating margins before choosing an initial nominal inductance.
 
+### CALC-011: Inductance tolerance and initial design decision
+
+Study references: Erickson and Maksimović, Chapters 13 and 14 (magnetic theory and inductor design), and Magnetics for Power Electronic Converters.
+
+| Parameter | Candidate A | Candidate B | Candidate C |
+|---|---:|---:|---:|
+| Nominal inductance (µH) | 47.91 | 23.96 | 11.98 |
+| Full-load ripple ratio | 10% | 20% | 40% |
+| Light-load ripple ratio | 25% | 50% | 100% |
+| Full-load RMS current (A) | 8.932 | 8.943 | 8.988 |
+| Full-load peak current (A) | 9.375 | 9.821 | 10.714 |
+| Boundary power (W) | 6.25 | 12.50 | 25.00 |
+
+All candidates satisfy the nominal CCM condition. I now examine the sensitivity to inductance variation before selecting a working value.
+
+#### Physical causes of inductance variation
+
+Manufacturing tolerances, including core dimensions and air gap, change the inductance. DC bias can reduce the incremental inductance as the magnetic operating point approaches saturation. Temperature changes magnetic properties and winding resistance; the latter affects copper loss rather than directly defining inductance.
+
+![Illustrative normalized incremental inductance versus DC bias, showing sharper and more gradual saturation behavior. These are conceptual curves, not data for selected cores.](Figures/inductance-bias.svg){#fig-inductance-bias width=88%}
+
+For a nonlinear magnetic element, the instantaneous incremental inductance is the derivative of flux linkage with respect to current. Thus
+
+$$
+L_{\mathrm{inc}}=\frac{d\lambda}{di_L},
+\qquad
+\frac{di_L}{dt}=\frac{v_L}{L_{\mathrm{inc}}}.
+$$
+
+A lower incremental inductance increases the current slope and ripple. In the preliminary calculation below, I approximate effective inductance as constant over each switching cycle. Actual nonlinear behavior must be checked during magnetic design.
+
+#### Sensitivity to inductance reduction
+
+For an initial comparison I assume an effective inductance reduction of up to 20% relative to nominal. This is an illustrative combined allowance for manufacturing, bias and temperature, not a manufacturer specification or a verified tolerance.
+
+$$
+L_{\min}=L_{\mathrm{nom}}(1-0.20).
+$$
+
+For the 23.956 µH candidate,
+
+$$
+L_{\min}=23.95556(0.8)=19.16444\ \mu\mathrm H.
+$$
+
+At 36 V input, 14 V output and 200 kHz,
+
+$$
+\Delta i_{L,pp}=
+\frac{14(1-14/36)}
+{19.16444\times10^{-6}\times200\times10^3}
+=2.23214\ \mathrm A.
+$$
+
+Relative to nominal ripple,
+
+$$
+\frac{\Delta i_{L,pp,new}}{\Delta i_{L,pp,nom}}
+=\frac{L_{\mathrm{nom}}}{L_{\min}}
+=\frac{1}{0.8}=1.25.
+$$
+
+A 20% inductance reduction raises ripple by 25%, not 20%.
+
+![Nominal and reduced-inductance current waveforms at 36 V input, 14 V output, 125 W and 200 kHz. Both have the same average current.](Figures/inductance-tolerance-waveform.svg){#fig-inductance-tolerance width=90%}
+
+| Parameter | 47.91 µH | 23.96 µH | 11.98 µH |
+|---|---:|---:|---:|
+| Minimum effective L (µH) | 38.33 | 19.16 | 9.58 |
+| Ripple pp (A) | 1.116 | 2.232 | 4.464 |
+| Full-load ripple ratio | 12.5% | 25% | 50% |
+| Full-load peak current (A) | 9.487 | 10.045 | 11.161 |
+| Minimum current at 50 W (A) | 3.013 | 2.455 | 1.339 |
+| Boundary power (W) | 7.81 | 15.63 | 31.25 |
+
+All three candidates remain in CCM in this nominal voltage and frequency comparison, even with the assumed inductance reduction. The 40% candidate has the largest peak current and capacitor ripple current. The actual magnetic loss and volume comparison remains open.
+
+#### Worst-case electrical sizing
+
+I use a provisional internal full-load ripple target of no more than 20%, rather than treating 20% as a requirement from the original MIT assignment. The comparison includes the specified static output voltage range and two provisional tolerances.
+
+| Parameter | Value |
+|---|---|
+| Maximum normal input voltage | 36 V |
+| Static output voltage | 13.58–14.42 V |
+| Working switching frequency | 200 kHz |
+| Illustrative frequency tolerance | ±5% |
+| Minimum switching frequency | 190 kHz |
+| Minimum effective inductance | 80% of nominal |
+| Internal full-load ripple target | 20% maximum |
+| Nominal full-load resistance | 1.568 Ω |
+| Nominal light-load resistance | 3.920 Ω |
+
+The frequency allowance must be replaced by the actual oscillator tolerance analysis. The resistance endpoints are held fixed in this calculation; the actual output power changes with output voltage. A separate check of the exact power endpoints is given below.
+
+Using the ripple ratio definition and the resistive load relation,
+
+$$
+r_L=\frac{\Delta i_{L,pp}}{I_L}
+=\frac{V_o(1-D)}{Lf_{sw}}\frac{R}{V_o}
+=\frac{R(1-D)}{Lf_{sw}}.
+$$
+
+At the fixed full-load resistor, the largest ratio occurs at the maximum input voltage, minimum output voltage, minimum effective inductance and minimum switching frequency.
+
+$$
+D=\frac{13.58}{36}=0.377222.
+$$
+
+Solving for minimum effective inductance,
+
+$$
+L_{\mathrm{eff,min}}
+=\frac{R(1-D)}{f_{\min}r_{L,\max}}
+=\frac{1.568(1-13.58/36)}{190000(0.20)}
+=25.69778\ \mu\mathrm H.
+$$
+
+With the 20% effective inductance allowance,
+
+$$
+0.8L_{\mathrm{nom}}\geq25.69778\ \mu\mathrm H,
+\qquad
+\boxed{L_{\mathrm{nom}}\geq32.12222\ \mu\mathrm H}.
+$$
+
+| Parameter | 24 µH | 30 µH | 33 µH |
+|---|---:|---:|---:|
+| Minimum effective L (µH) | 19.2 | 24.0 | 26.4 |
+| Nominal full-load ripple ratio (%) | 19.96 | 15.97 | 14.52 |
+| Worst fixed-resistor full-load ripple ratio (%) | 26.77 | 21.41 | 19.47 |
+| Meets internal 20% target | No | No | Yes |
+
+![Nominal and worst-case full-load ripple ratios for the three nominal inductance values. The dashed line is the internal 20% target.](Figures/inductance-worst-case-comparison.svg){#fig-inductance-worst-case width=94%}
+
+#### DD-003: Provisional nominal inductance
+
+I select 33 µH as an initial nominal design target, with at least 26.4 µH effective inductance over the provisional normal operating envelope. This is an analytical sizing decision, not an optimized magnetic design or a ready-wound component selection.
+
+At 36 V input, 14 V output and nominal frequency,
+
+$$
+\Delta i_{L,pp,nom}=
+\frac{14(1-14/36)}{33\times10^{-6}(200000)}
+=1.29630\ \mathrm A.
+$$
+
+The largest absolute ripple within the static voltage range occurs at 14.42 V, not 13.58 V, because the factor $V_o(1-V_o/V_g)$ increases with output voltage below half the input voltage. At minimum effective L and minimum frequency,
+
+$$
+\Delta i_{L,pp,max}=
+\frac{14.42(1-14.42/36)}{26.4\times10^{-6}(190000)}
+=1.72328\ \mathrm A.
+$$
+
+For the fixed full-load resistor at this operating point,
+
+$$
+I_{L,pk}=\frac{14.42}{1.568}+\frac{1.72328}{2}
+=10.05807\ \mathrm A
+$$
+
+$$
+I_{L,rms}=
+\sqrt{\left(\frac{14.42}{1.568}\right)^2+
+\frac{1.72328^2}{12}}
+=9.20987\ \mathrm A.
+$$
+
+At the fixed light-load resistor and 13.58 V output, the minimum current is
+
+$$
+I_{L,min}=\frac{13.58}{3.92}-
+\frac{13.58(1-13.58/36)}
+{2(26.4\times10^{-6})(190000)}
+=2.62125\ \mathrm A.
+$$
+
+The critical inductance at this light-load corner is 6.42444 µH, well below the 26.4 µH minimum effective value.
+
+If the 50 W and 125 W endpoints are interpreted as exact powers at every static output voltage, rather than fixed nominal resistances, the worst full-power ripple ratio is 19.88% at 14.42 V, and the minimum current at 50 W is about 2.606 A at the same voltage. These checks also satisfy the provisional ripple and CCM targets. The fixed-resistor case at high output voltage gives the larger peak and RMS currents; it is retained as a conservative sizing case.
+
+| Preliminary inductor requirement | Value |
+|---|---:|
+| Nominal inductance (µH) | 33 |
+| Minimum effective inductance (µH) | 26.4 |
+| Nominal ripple at 36 V (A pp) | 1.296 |
+| Maximum normal steady-state ripple (A pp) | 1.723 |
+| Conservative normal steady-state peak current (A) | 10.058 |
+| Conservative normal steady-state RMS current (A) | 9.210 |
+
+These are ideal steady-state requirements, not final saturation ratings or current-limit thresholds. Startup, transient load response, protection, nonideal voltage drops, magnetic losses, DC bias and temperature must be verified before finalizing the winding and core design. The 44 V survival event is not assumed to be a normal operating point. The 200 kHz frequency and all provisional tolerances remain subject to revision. The output capacitor will be sized using the provisional 33 µH target and the worst-case ripple.
+
 ## Remaining power stage design
 
-Inductance tolerance and initial inductance selection, capacitor sizing, semiconductor selection, input filter and switching simulation are pending.
+Capacitor sizing, semiconductor selection, input filter and switching simulation are pending.
 
 # Magnetics and thermal design
 
@@ -1266,7 +1459,7 @@ No current-design simulation or hardware measurement has been completed in this 
 # References
 
 - MIT OpenCourseWare, 6.622 Power Electronics, Spring 2023, Design Project.
-- Robert W. Erickson and Dragan Maksimović, Fundamentals of Power Electronics, 2nd ed., Chapters 2–5.
+- Robert W. Erickson and Dragan Maksimović, Fundamentals of Power Electronics, 2nd ed., Chapters 2–5 and 13–14.
 - University of Colorado Boulder, Power Electronics Specialization, Introduction to Power Electronics and Converter Circuits.
 
 - Texas Instruments, [How the Switching Frequency Affects the Performance of Buck Converter (SLVAED3A)](https://www.ti.com/lit/an/slvaed3a/slvaed3a.pdf).
@@ -1290,3 +1483,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.4 draft | Clarified ripple amplitude notation, resistive loading and the change in relative ripple with load power; added two explanatory figures. |
 | 0.5.5 draft | Added CALC-010: physical meaning and integral derivation of RMS current, candidate calculations and relative copper loss, with five explanatory figures. |
 | 0.5.6 draft | Expanded AC RMS interpretation, ripple-ratio algebra and winding loss decomposition; added two explanatory figures and a constant-resistance numerical example. |
+| 0.5.7 draft | Added CALC-011, inductance sensitivity, worst-case sizing and provisional DD-003 (33 µH), including three figures. |
