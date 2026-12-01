@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.3 draft"
+subtitle: "Engineering Design Report | v0.5.4 draft"
 lang: en
 format:
   typst:
@@ -718,6 +718,19 @@ $$
 I_L=I_o=\frac{125}{14}=8.92857\ \mathrm{A}.
 $$
 
+The ripple notation is important when comparing these equations with Erickson. Here, the peak-to-peak ripple is the difference between the maximum and minimum current. Erickson's ripple amplitude is half of that difference, measured from the average to a peak.
+
+$$
+\Delta i_L=\frac{I_{L,max}-I_{L,min}}{2}
+=\frac{V_o(1-D)}{2Lf_{sw}},
+\qquad
+\Delta i_{L,pp}=2\Delta i_L.
+$$
+
+For the 23.956 µH candidate, the amplitude is 0.893 A and the peak-to-peak ripple is 1.786 A.
+
+![Ripple amplitude and peak-to-peak ripple measured on the same triangular current waveform.](Figures/ripple-notation.svg){#fig-ripple-notation width=85%}
+
 A 20% peak-to-peak ripple ratio means that current rises 10% above and falls 10% below the average. It does not mean a deviation of 20% on each side. The average current is the same for all three ripple candidates at the same output load.
 
 ![Inductor current at 36 V input, 125 W output and 200 kHz for three different inductance values giving 10%, 20% and 40% peak-to-peak ripple. The dashed line marks the common average current of 8.929 A.](Figures/inductor-ripple-candidates.svg){#fig-inductor-ripple-candidates width=95%}
@@ -806,6 +819,25 @@ In continuous conduction mode (CCM), the inductor current remains positive throu
 
 #### Minimum-load current
 
+A reduction in load means that the load draws less output power, not that the load resistance decreases. With a resistive load and fixed regulated output voltage,
+
+$$
+I_o=\frac{V_o}{R},
+\qquad
+P_o=V_oI_o=\frac{V_o^2}{R},
+\qquad
+R=\frac{V_o^2}{P_o}.
+$$
+
+| Quantity | Minimum load | Full load |
+|---|---:|---:|
+| Output voltage (V) | 14 | 14 |
+| Output power (W) | 50 | 125 |
+| Load resistance (Ω) | 3.920 | 1.568 |
+| Output current (A) | 3.571 | 8.929 |
+
+Thus, reducing load power increases resistance and reduces average current. Decreasing resistance instead increases both current and power.
+
 The minimum nominal output current is
 
 $$
@@ -830,6 +862,21 @@ r_L=\frac{1.78571}{3.57143}=0.50.
 $$
 
 The full-load ripple target of 20% has become 50% at minimum load. The absolute ripple has not changed; the average current used as the denominator has decreased.
+
+For the same physical inductor at fixed input voltage, output voltage and switching frequency, the absolute peak-to-peak ripple is constant in ideal CCM. Because $I_L=P_o/V_o$, the ratio is inversely proportional to output power:
+
+$$
+r_L(P_o)=\frac{\Delta i_{L,pp}V_o}{P_o}
+=r_{L,\mathrm{full}}\frac{P_{\max}}{P_o}.
+$$
+
+$$
+r_L(50\ \mathrm{W})=0.20\frac{125}{50}=0.50.
+$$
+
+![Comparison of average inductor current and peak-to-peak ripple at 125 W and 50 W, using a common vertical scale. The absolute ripple stays constant, while the average current decreases.](Figures/light-load-ripple-ratio.svg){#fig-light-load-ratio width=90%}
+
+The 20% full-load specification and the 50% light-load ratio describe the same inductance. The ratio is not a fixed property of the inductor; it depends on the operating point. At the boundary, the peak-to-peak ripple is 200% of the average current. Below the boundary the CCM expressions cannot be extrapolated to negative inductor current in this asynchronous converter.
 
 | Parameter (50 W, 36 V) | 47.91 µH | 23.96 µH | 11.98 µH |
 |---|---:|---:|---:|
@@ -962,3 +1009,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.1 draft | Restored valid display math throughout Section 1.4 and expanded physical explanations, waveforms, gate-drive diagram and loss comparison plots to match the learning discussion. |
 | 0.5.2 draft | Added the inductor ripple ratio definition and candidate inductance comparison (CALC-008), with current waveforms and inductance-versus-ripple plot. |
 | 0.5.3 draft | Added CALC-009: light-load ripple, CCM boundary, critical inductance and critical output power, with three explanatory figures. |
+| 0.5.4 draft | Clarified ripple amplitude notation, resistive loading and the change in relative ripple with load power; added two explanatory figures. |
