@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.10 draft"
+subtitle: "Engineering Design Report | v0.5.11 draft"
 lang: en
 format:
   typst:
@@ -1917,9 +1917,146 @@ I round the screening target upward to 0.65 A RMS for the effective capacitor ba
 
 The remaining tasks are effective capacitance derating, load-transient charge requirements, parallel bank design and component selection. No final capacitor bank has been selected.
 
+### Effective capacitance derating
+
+Study references: Erickson and Maksimović, Chapters 2 and 3, supplemented by the Murata, TDK and Panasonic manufacturer guidance listed in the references.
+
+The preliminary output capacitor requirements are 22.675 µF minimum effective capacitance, 23.21 mΩ maximum effective ESR, 7.33 nH maximum effective ESL and a 0.65 A RMS bank screening target. The normal output voltage can reach 14.42 V and the upper transient limit is 16.8 V. The capacitance requirement applies to the actual operating conditions, rather than the value printed on the part.
+
+#### DC bias and physical meaning of effective capacitance
+
+For a linear parallel-plate capacitor,
+
+$$
+C=\varepsilon_0\varepsilon_r\frac{A}{d}.
+$$
+
+Here A is the opposing electrode area, d is their separation, and the relative permittivity describes the dielectric material. The structure is repeated in a multilayer ceramic capacitor (MLCC).
+
+![Parallel-plate capacitor, dielectric and electric field. The structure is repeated in an MLCC.](Figures/capacitor-dielectric.svg){#fig-cap-dielectric width=82%}
+
+High-capacitance Class II ceramics commonly use barium-titanate-based dielectrics. Their high relative permittivity allows considerable capacitance in a small volume. However, the response to a small additional electric field may decrease as the DC field increases. This reduces the incremental capacitance around the operating voltage.
+
+$$
+\boxed{C_{\mathrm{inc}}=\frac{dQ}{dV}}.
+$$
+
+This derivative describes the small additional charge required per additional volt. It is analogous to incremental inductance, which is the slope of flux linkage versus current.
+
+![Conceptual charge-voltage curves. The slope is the incremental capacitance; the nonlinear example has a decreasing slope with increasing voltage.](Figures/capacitor-charge-voltage.svg){#fig-cap-charge-voltage width=90%}
+
+A 47 µF, 25 V ceramic capacitor is not necessarily 47 µF at 14 V. The rated voltage describes an allowable voltage subject to the specified conditions; it does not guarantee that nominal capacitance is retained. The exact part number, package, dielectric, temperature and measurement conditions matter.
+
+![Illustrative DC bias retention curve for a hypothetical 47 µF, 25 V MLCC. This is an educational mathematical curve, not manufacturer data.](Figures/capacitor-dc-bias.svg){#fig-cap-dc-bias width=90%}
+
+The illustrated curve uses the arbitrary retention function
+
+$$
+k_{\mathrm{bias}}(V)=
+\frac{1}{1+1.5(V/25)^2+5(V/25)^4}.
+$$
+
+At 14 V this example retains about 51.0% of its nominal capacitance (23.95 µF), before any other reduction is applied. This curve must not be used as a component model or a guaranteed minimum. Actual data can be obtained from the manufacturer's characteristic curves, such as Murata SimSurfing.
+
+#### Ceramic dielectric temperature codes
+
+Class I ceramics such as C0G/NP0 offer very stable capacitance but generally lower capacitance density. Class II ceramics such as X5R and X7R offer greater capacitance per volume, with voltage, temperature and aging dependence.
+
+| Dielectric | Standard temperature range | Temperature characteristic |
+|---|---|---|
+| C0G / NP0 | −55 to +125 °C | 0 ± 30 ppm/°C |
+| X7R | −55 to +125 °C | ±15% |
+| X5R | −55 to +85 °C | ±15% |
+| Y5V | −30 to +85 °C | +22% / −82% |
+
+Some manufacturers extend the specified temperature range for particular products. For X7R, X represents the lower temperature of −55 °C, 7 the upper temperature of +125 °C, and R the ±15% temperature-related capacitance variation under the applicable test conditions. This does not guarantee ±15% total variation under DC bias, initial tolerance and aging. The Class I designation uses a different coding scheme.
+
+#### Initial tolerance, temperature and aging
+
+An initial tolerance of ±20% on a nominal 47 µF component corresponds to 37.6–56.4 µF under its specified measurement conditions. The application ambient range is −20 to +50 °C, but capacitor temperature may differ because of self-heating and nearby components.
+
+Class II ceramic capacitance can also decrease approximately logarithmically with elapsed time. Ferroelectric domains progressively rearrange and become less responsive to a small electric field. Heating sufficiently above the material's Curie temperature can reset this aging process; the manufacturer's aging reference time and measurement conditions must be respected. This aging mechanism is distinct from the service-life wear of wet electrolytic capacitors.
+
+![Illustrative aging behavior, assuming a loss of 2% of the reference capacitance per decade of elapsed time. The constant Class I curve is idealized.](Figures/capacitor-aging.svg){#fig-cap-aging width=88%}
+
+A decade of time is a tenfold increase, such as 10 to 100 hours or 100 to 1000 hours. The assumed 2% per decade in the figure is an example rather than a universal rate.
+
+#### CALC-017: Example effective-capacitance estimate
+
+For an initial screening calculation, separate retention factors may be used when the underlying data and reference conditions are compatible:
+
+$$
+C_{\mathrm{eff}}\approx C_{\mathrm{nom}}
+k_{\mathrm{tol}}k_{\mathrm{bias}}k_Tk_{\mathrm{age}}.
+$$
+
+Consider an illustrative 47 µF, 25 V ceramic capacitor with the following assumed retention factors. None is a verified specification for a selected part.
+
+| Effect | Assumed reduction | Retention factor |
+|---|---:|---:|
+| Initial tolerance | 20% | 0.80 |
+| DC bias | 50% | 0.50 |
+| Temperature | 15% | 0.85 |
+| Aging | 5% | 0.95 |
+
+The assumed DC bias factor is a separate rounded example, not an extracted or guaranteed value from the preceding conceptual curve.
+
+$$
+k_{\mathrm{total}}=0.80(0.50)(0.85)(0.95)=0.323
+$$
+
+$$
+C_{\mathrm{eff}}\approx47(0.323)
+=15.181\ \mu\mathrm F.
+$$
+
+![Illustrative capacitance remaining after each assumed reduction. The dashed line indicates the preliminary 22.675 µF effective capacitance target.](Figures/capacitor-derating-stages.svg){#fig-cap-derating-stages width=92%}
+
+The hypothetical component does not meet the 22.675 µF target. Rearranging the estimate,
+
+$$
+C_{\mathrm{nom,min}}\approx
+\frac{C_{\mathrm{eff,min}}}
+{k_{\mathrm{tol}}k_{\mathrm{bias}}k_Tk_{\mathrm{age}}}
+=\frac{22.675}{0.323}
+\approx70.20\ \mu\mathrm F.
+$$
+
+Two identical 47 µF capacitors in parallel would provide, with these same assumptions,
+
+$$
+C_{\mathrm{eff,total}}=2(15.181)=30.362\ \mu\mathrm F.
+$$
+
+At the worst normal current ripple and frequency, the ideal capacitive ripple would be
+
+$$
+\Delta v_{C,pp}=
+\frac{1.723283}{8(190000)(30.362\times10^{-6})}
+=37.34\ \mathrm{mV}.
+$$
+
+![Sensitivity of effective capacitance to DC bias retention and number of hypothetical 47 µF capacitors. The initial tolerance, temperature and aging factors are held at their illustrative values.](Figures/capacitor-derating-bank.svg){#fig-cap-derating-bank width=92%}
+
+This example meets the capacitive ripple allocation only. It does not establish ESR, ESL, current sharing, transient response or suitability of a real bank. Temperature and DC bias can interact, and aging and initial tolerance may use different reference times. Multiplying independent factors is not a guaranteed worst-case method; use compatible manufacturer data, combined characteristic curves and appropriate minimum bounds to avoid double counting.
+
+#### Capacitor technology and voltage-rating considerations
+
+| Technology | Useful characteristics | Design considerations |
+|---|---|---|
+| Class II MLCC (X5R/X7R) | Low ESR and ESL, compact, nonpolar | DC bias, temperature, aging, mechanical cracking |
+| Class I MLCC (C0G/NP0) | Stable capacitance, low loss | Usually impractical for the bulk capacitance needed here |
+| Conductive-polymer aluminum | Relatively stable capacitance with DC voltage, low ESR, substantial bulk capacitance | Polarized, voltage and surge limits, temperature and endurance |
+| Wet aluminum electrolytic | Large capacitance, often economical | ESR can rise at low temperature; ripple rating and lifetime |
+| Film | Stable capacitance, good pulse capability, nonpolar | Larger size for the required capacitance |
+
+A combination of bulk polymer capacitance and small low-inductance ceramic capacitors is a candidate architecture, not a selected bank. The current distribution and impedance of parallel dissimilar parts must be checked. Voltage rating should accommodate the 14.42 V normal maximum and 16.8 V transient upper limit with the applicable manufacturer guidance. A 25 V rating is a reasonable preliminary screening starting point for suitable aluminum or ceramic parts; 35 V is another candidate. Higher voltage ratings alone do not guarantee better DC bias performance. No final technology, voltage rating or component number is selected.
+
+The next step is to evaluate load-transient charge and energy requirements before finalizing capacitance and comparing real capacitor banks.
+
 ## Remaining power stage design
 
-Effective capacitance derating, capacitor transient sizing and selection, semiconductor selection, input filter and switching simulation are pending.
+Capacitor transient sizing, parallel bank design and selection, semiconductor selection, input filter and switching simulation are pending.
 
 # Magnetics and thermal design
 
@@ -1953,6 +2090,10 @@ No current-design simulation or hardware measurement has been completed in this 
 - Nippon Chemi-Con, [Lifetime of Aluminum Electrolytic Capacitors](https://www.chemi-con.co.jp/en/faq/detail.php?id=alLifetime).
 - Nichicon, [Frequently Asked Questions](https://www.nichicon.com/en-us/faq/), capacitor life and ESR.
 
+- Murata, [DC bias characteristics](https://www.murata.com/en-us/support/faqs/capacitor/ceramiccapacitor/char/0005), [aging characteristics](https://www.murata.com/en-global/support/faqs/capacitor/ceramiccapacitor/char/0006), and [SimSurfing characteristic data](https://www.murata.com/en-global/support/faqs/capacitor/ceramiccapacitor/char/0050).
+- TDK, [EIA ceramic capacitor temperature characteristic codes](https://product.tdk.com/en/contact/faq/capacitors-0051.html).
+- Panasonic, [Conductive polymer capacitor DC bias characteristics](https://industrial.panasonic.com/ww/faq/faq0006), and [Basic Knowledge of Capacitors](https://industrial.panasonic.com/ww/ds/ss/technical/b3).
+
 # Revision history
 
 | Revision | Notes |
@@ -1975,3 +2116,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.8 draft | Added output capacitor function and CALC-012 ideal effective capacitance sizing, including four explanatory figures. |
 | 0.5.9 draft | Added real capacitor series RLC model, CALC-013 ESR and CALC-014 ESL sizing, combined ripple waveforms and five explanatory figures. |
 | 0.5.10 draft | Added CALC-015 capacitor RMS current and CALC-016 ESR loss, thermal and ripple rating considerations, with four explanatory figures. |
+| 0.5.11 draft | Added CALC-017 effective capacitance derating, dielectric codes, technology comparison and six explanatory figures. |
