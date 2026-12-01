@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.7 draft"
+subtitle: "Engineering Design Report | v0.5.8 draft"
 lang: en
 format:
   typst:
@@ -1432,9 +1432,153 @@ If the 50 W and 125 W endpoints are interpreted as exact powers at every static 
 
 These are ideal steady-state requirements, not final saturation ratings or current-limit thresholds. Startup, transient load response, protection, nonideal voltage drops, magnetic losses, DC bias and temperature must be verified before finalizing the winding and core design. The 44 V survival event is not assumed to be a normal operating point. The 200 kHz frequency and all provisional tolerances remain subject to revision. The output capacitor will be sized using the provisional 33 µH target and the worst-case ripple.
 
+{{< pagebreak >}}
+
+## Output capacitor sizing
+
+Study references: Erickson and Maksimović, Chapters 2 and 3 (steady-state analysis and losses). Chapter 7 (AC equivalent circuit modeling) will also be relevant to transient response and control.
+
+The output capacitor is sized using the provisional inductor and frequency values established in DD-002 and DD-003.
+
+| Parameter | Value |
+|---|---:|
+| Nominal output voltage | 14 V |
+| Maximum total output voltage ripple | 100 mV pp |
+| Nominal output inductance | 33 µH |
+| Minimum effective inductance | 26.4 µH |
+| Nominal switching frequency | 200 kHz |
+| Minimum switching frequency | 190 kHz |
+| Maximum normal steady-state inductor ripple | 1.72328 A pp |
+
+### Role of the output capacitor
+
+The output capacitor filters the switching-frequency component of the inductor current and temporarily supplies or absorbs the difference between inductor current and load current during a load transient.
+
+![Output filter and current directions. Positive capacitor current is defined from the output node toward the return.](Figures/output-capacitor-role.svg){#fig-output-capacitor-role width=88%}
+
+Kirchhoff's current law at the output node gives
+
+$$
+i_C(t)=i_L(t)-i_o(t).
+$$
+
+When the inductor supplies more current than the load requires, the capacitor charges. When the inductor supplies less, the capacitor discharges into the load. A capacitor stores electric charge and electric field energy, not current. In periodic steady state its average current is zero, although it carries an alternating current.
+
+### CALC-012: Ideal effective capacitance
+
+The capacitor constitutive equation is
+
+$$
+i_C(t)=C\frac{dv_C(t)}{dt}.
+$$
+
+Rearranging and integrating between two time points,
+
+$$
+dv_C(t)=\frac{i_C(t)}{C}dt
+$$
+
+$$
+v_C(t_b)-v_C(t_a)=\frac{1}{C}\int_{t_a}^{t_b}i_C(t)dt.
+$$
+
+The integral represents the charge transferred during this interval. Therefore,
+
+$$
+\boxed{\Delta v_C=\frac{\Delta Q}{C}}.
+$$
+
+A larger capacitance gives a smaller voltage variation for the same transferred charge.
+
+![Positive capacitor-current area and the corresponding capacitor voltage. The voltage is the time integral of the current and therefore consists of parabolic segments. Duty cycle is 0.4 for illustration.](Figures/output-capacitor-charge.svg){#fig-output-capacitor-charge width=92%}
+
+Under the small output voltage ripple approximation, capacitor current is approximately the zero-average AC component of the inductor current:
+
+$$
+i_C(t)\approx\widetilde i_L(t).
+$$
+
+The positive triangular area extends from the first current zero crossing to the second. These are at $t_a=DT_s/2$ and $t_b=DT_s+(1-D)T_s/2$. The triangle height and base are
+
+$$
+h=\frac{\Delta i_{L,pp}}{2},
+\qquad
+b=t_b-t_a=\frac{T_s}{2}.
+$$
+
+Thus the charge transferred between the capacitor voltage minimum and maximum is
+
+$$
+\Delta Q=\frac{1}{2}bh
+=\frac{1}{2}\frac{T_s}{2}\frac{\Delta i_{L,pp}}{2}
+=\frac{T_s\Delta i_{L,pp}}{8}.
+$$
+
+Substituting into the capacitor equation,
+
+$$
+\Delta v_{C,pp}=\frac{T_s\Delta i_{L,pp}}{8C}.
+$$
+
+Using $T_s=1/f_{sw}$,
+
+$$
+\boxed{\Delta v_{C,pp}=\frac{\Delta i_{L,pp}}{8f_{sw}C}}.
+$$
+
+Solving for effective capacitance,
+
+$$
+\boxed{C=\frac{\Delta i_{L,pp}}{8f_{sw}\Delta v_{C,pp}}}.
+$$
+
+The factor of eight comes from the triangular charge area, whose base is half of the switching period and whose height is half of the peak-to-peak ripple current.
+
+#### Numerical sizing and sensitivity
+
+The largest normal absolute current ripple from CALC-011 is 1.72328 A pp, at 36 V input, 14.42 V output, 26.4 µH effective inductance and 190 kHz. Assigning the entire 100 mV output ripple allowance to ideal capacitive ripple gives
+
+$$
+C_{\min,ideal}=
+\frac{1.72328}{8(190000)(0.1)}
+$$
+
+$$
+\boxed{C_{\min,ideal}=11.337\ \mu\mathrm F}.
+$$
+
+This is a theoretical minimum effective capacitance, not a nominal part value or a complete capacitor-bank requirement.
+
+| Effective capacitance (µF) | Ideal capacitive ripple (mV pp) |
+|---:|---:|
+| 10 | 113.37 |
+| 22 | 51.53 |
+| 33 | 34.36 |
+| 47 | 24.12 |
+| 100 | 11.34 |
+
+![Ideal capacitor voltage waveforms for different effective capacitances at the same worst-case inductor ripple and switching frequency. Each waveform is centered on its mean voltage. The dashed lines are ±50 mV visual references, not separate pass/fail requirements.](Figures/capacitance-ripple-waveforms.svg){#fig-capacitance-ripple-waveforms width=95%}
+
+![Ideal capacitive ripple versus effective capacitance at the worst-case operating point. The horizontal reference lines show 100 mV and a provisional 50 mV capacitive ripple allocation.](Figures/capacitance-ripple-sizing.svg){#fig-capacitance-ripple-sizing width=92%}
+
+A real capacitor has equivalent series resistance (ESR) and equivalent series inductance (ESL), both of which contribute to terminal voltage variation. The load transient requirement also creates an independent sizing constraint.
+
+For an initial comparison, I allocate 50 mV of the total 100 mV ripple allowance to ideal capacitive ripple. This is a provisional design allocation, not a requirement of the original assignment.
+
+$$
+C_{\mathrm{eff,min}}=
+\frac{1.72328}{8(190000)(0.05)}
+$$
+
+$$
+\boxed{C_{\mathrm{eff,min}}=22.675\ \mu\mathrm F}.
+$$
+
+The 11.337 µF value is the ideal lower limit if the full ripple allowance is assigned to capacitance. The 22.675 µF value corresponds to the provisional 50 mV allocation. Neither is a final nominal capacitance. The next step is to examine ESR and ESL and their contributions to terminal voltage ripple before evaluating capacitor RMS current, capacitance derating and load transients.
+
 ## Remaining power stage design
 
-Capacitor sizing, semiconductor selection, input filter and switching simulation are pending.
+Capacitor ESR, ESL, ripple current, effective capacitance and transient sizing, semiconductor selection, input filter and switching simulation are pending.
 
 # Magnetics and thermal design
 
@@ -1484,3 +1628,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.5 draft | Added CALC-010: physical meaning and integral derivation of RMS current, candidate calculations and relative copper loss, with five explanatory figures. |
 | 0.5.6 draft | Expanded AC RMS interpretation, ripple-ratio algebra and winding loss decomposition; added two explanatory figures and a constant-resistance numerical example. |
 | 0.5.7 draft | Added CALC-011, inductance sensitivity, worst-case sizing and provisional DD-003 (33 µH), including three figures. |
+| 0.5.8 draft | Added output capacitor function and CALC-012 ideal effective capacitance sizing, including four explanatory figures. |

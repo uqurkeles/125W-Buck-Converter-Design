@@ -15,6 +15,10 @@
   - [x] 1.5.4 RMS current and relative winding losses (CALC-010)
   - [x] 1.5.5 Inductance tolerance and initial design decision (CALC-011, DD-003: 33 µH provisional)
 - [ ] 1.6 Output capacitor sizing, ESR and ESL
+  - [x] 1.6.1 Output capacitor role
+  - [x] 1.6.2 Ideal effective capacitance (CALC-012)
+  - [ ] 1.6.3 ESR and ESL contributions
+  - [ ] Ripple current, effective capacitance derating, load transients and selection
 - [ ] 1.7 Semiconductor selection and electrical stresses
 - [ ] 1.8 Input filter design and damping
 - [ ] 1.9 Switching simulation
@@ -62,4 +66,4 @@
 - [ ] Requirements verification
 - [ ] Final report
 
-Current task: 1.6 Output capacitor sizing, ESR and ESL. Working output inductance: 33 µH nominal, 26.4 µH minimum effective under provisional assumptions. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.
+Current task: 1.6.3 ESR and ESL contributions. Working output inductance: 33 µH nominal, 26.4 µH minimum effective under provisional assumptions. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.
