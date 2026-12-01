@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.4 draft"
+subtitle: "Engineering Design Report | v0.5.5 draft"
 lang: en
 format:
   typst:
@@ -961,9 +961,214 @@ $$
 
 The CCM requirement alone does not eliminate any candidate. I will compare RMS current, loss implications, effective inductance tolerance and transient response before making the initial inductance selection.
 
+### CALC-010: Inductor RMS current
+
+Study references: Erickson and Maksimović, Chapters 2 and 3 (current waveforms and steady-state loss modeling), and the corresponding Converter Circuits lessons.
+
+#### Physical meaning of RMS current
+
+The average, peak, minimum and peak-to-peak ripple currents describe different properties of the inductor current waveform. The RMS current is needed to estimate resistive winding losses. A real inductor contains winding resistance in addition to the ideal inductance.
+
+![Simplified series equivalent circuit of an inductor with DC winding resistance. Core losses, AC winding effects and parasitic capacitance are not included.](Figures/inductor-dcr-model.svg){#fig-inductor-dcr width=85%}
+
+For a constant winding resistance, instantaneous copper loss is
+
+$$
+p_{cu}(t)=i_L^2(t)R_{DCR}.
+$$
+
+Consider a 1 ohm resistor carrying a constant 4 A, compared with the same resistor carrying 2 A for half of each period and 6 A for the other half. Both average currents are 4 A, but the average losses differ:
+
+$$
+I_{avg}=\frac{2+6}{2}=4\ \mathrm{A},
+\qquad
+P_{avg}=\frac{2^2+6^2}{2}(1)=20\ \mathrm{W}.
+$$
+
+The constant 4 A current produces only 16 W. The higher current intervals contribute disproportionately to heating because loss is proportional to the square of current.
+
+![Two current waveforms with the same 4 A average and different average resistive losses.](Figures/rms-heating-example.svg){#fig-rms-heating width=94%}
+
+RMS current is the equivalent constant current that would produce the same average resistive heating. Averaging instantaneous loss over one switching period and equating it to the loss from an equivalent constant current gives
+
+$$
+P_{cu}=\frac{1}{T_s}\int_0^{T_s}i_L^2(t)R_{DCR}\,dt
+=I_{L,rms}^2R_{DCR}.
+$$
+
+After cancelling the constant resistance,
+
+$$
+\boxed{I_{L,rms}=\sqrt{\frac{1}{T_s}\int_0^{T_s}i_L^2(t)\,dt}}.
+$$
+
+The name root mean square describes the operations: square the instantaneous current, take its mean, then take the square root. For the variable-current example, the mean square is 20 square amperes and the RMS current is 4.472 A.
+
+![The three RMS operations illustrated for the 2 A and 6 A current example.](Figures/rms-square-mean.svg){#fig-rms-operations width=85%}
+
+#### Deriving RMS current for the buck inductor
+
+Separating the current into its average and zero-average ripple,
+
+$$
+i_L(t)=I_L+\widetilde{i}_L(t).
+$$
+
+Substituting this expression into the RMS definition,
+
+$$
+I_{L,rms}^2=\frac{1}{T_s}\int_0^{T_s}
+\left(I_L+\widetilde{i}_L(t)\right)^2dt
+$$
+
+$$
+I_{L,rms}^2=\frac{1}{T_s}\int_0^{T_s}
+\left[I_L^2+2I_L\widetilde{i}_L(t)+\widetilde{i}_L^2(t)\right]dt.
+$$
+
+The first term is the square of the DC current. The cross term vanishes because the AC component has zero average over one period:
+
+$$
+\frac{1}{T_s}\int_0^{T_s}I_L^2dt=I_L^2,
+\qquad
+\frac{2I_L}{T_s}\int_0^{T_s}\widetilde{i}_L(t)dt=0.
+$$
+
+The third term does not vanish, because squaring makes both positive and negative ripple excursions contribute positively.
+
+$$
+I_{L,rms}^2=I_L^2+I_{AC,rms}^2.
+$$
+
+![The triangular ripple has zero mean, but its squared waveform has a positive mean. The amplitude a is half the peak-to-peak ripple.](Figures/triangular-ripple-square.svg){#fig-ripple-square width=90%}
+
+Let the amplitude be
+
+$$
+a=\Delta i_L=\frac{\Delta i_{L,pp}}{2}.
+$$
+
+During the ON interval the ripple rises linearly from minus a to plus a:
+
+$$
+\widetilde{i}_L(t)=-a+\frac{2a}{DT_s}t,
+\qquad 0\leq t\leq DT_s.
+$$
+
+Squaring and integrating the rising ramp,
+
+$$
+\int_0^{DT_s}\left(-a+\frac{2at}{DT_s}\right)^2dt
+=a^2\left[t-\frac{2t^2}{DT_s}
++\frac{4t^3}{3(DT_s)^2}\right]_0^{DT_s}
+=\frac{a^2DT_s}{3}.
+$$
+
+During OFF, the ripple falls linearly from plus a to minus a. Using the local time variable measured from the beginning of OFF,
+
+$$
+\int_{DT_s}^{T_s}\widetilde{i}_L^2(t)dt
+=\int_0^{(1-D)T_s}
+\left(a-\frac{2a u}{(1-D)T_s}\right)^2du
+=\frac{a^2(1-D)T_s}{3}.
+$$
+
+Adding the contributions and dividing by the switching period,
+
+$$
+I_{AC,rms}^2=
+\frac{a^2DT_s+a^2(1-D)T_s}{3T_s}
+=\frac{a^2}{3}.
+$$
+
+Therefore the AC RMS current is
+
+$$
+\boxed{I_{AC,rms}=\frac{a}{\sqrt{3}}
+=\frac{\Delta i_{L,pp}}{\sqrt{12}}}.
+$$
+
+The total inductor RMS current is
+
+$$
+\boxed{I_{L,rms}=
+\sqrt{I_L^2+\frac{\Delta i_{L,pp}^2}{12}}}.
+$$
+
+Using the half-ripple amplitude convention gives the equivalent form
+
+$$
+I_{L,rms}=\sqrt{I_L^2+\frac{\Delta i_L^2}{3}}.
+$$
+
+These equations assume a triangular CCM current and the small-ripple voltage approximation.
+
+#### Candidate current calculations
+
+For the nominal 23.956 µH candidate at 36 V input, 200 kHz and 125 W, the average current is 8.92857 A and peak-to-peak ripple is 1.78571 A.
+
+$$
+I_{L,rms}=
+\sqrt{8.92857^2+\frac{1.78571^2}{12}}
+=8.94344\ \mathrm{A}.
+$$
+
+At 50 W, the ripple is unchanged in ideal CCM, but the average current falls to 3.57143 A:
+
+$$
+I_{L,rms}=
+\sqrt{3.57143^2+\frac{1.78571^2}{12}}
+=3.60844\ \mathrm{A}.
+$$
+
+| Parameter | 10% candidate | 20% candidate | 40% candidate |
+|---|---:|---:|---:|
+| Inductance (µH) | 47.91 | 23.96 | 11.98 |
+| Peak-to-peak ripple (A) | 0.893 | 1.786 | 3.571 |
+| AC RMS current (A) | 0.258 | 0.515 | 1.031 |
+| Total RMS at 125 W (A) | 8.932 | 8.943 | 8.988 |
+| Total RMS at 50 W (A) | 3.581 | 3.608 | 3.717 |
+
+The candidate percentages refer to the full-load ripple ratios at 36 V input and 200 kHz, not the light-load ratios. Under the small output voltage ripple approximation, the capacitor also carries approximately this AC RMS current, which will be useful during capacitor sizing.
+
+#### Effect of ripple on winding loss
+
+Substituting the ripple ratio into the RMS equation,
+
+$$
+I_{L,rms}=I_L\sqrt{1+\frac{r_L^2}{12}}.
+$$
+
+For a frequency-independent winding resistance,
+
+$$
+P_{cu}=I_L^2R_{DCR}
+\left(1+\frac{r_L^2}{12}\right).
+$$
+
+The additional resistive loss due to ripple relative to the DC-only loss is
+
+$$
+\boxed{\frac{P_{cu,AC}}{P_{cu,DC}}=\frac{r_L^2}{12}}.
+$$
+
+At a fixed regulated output voltage and input voltage, the light-load ripple ratio is 2.5 times the full-load ratio for the specified 125 W and 50 W endpoints.
+
+| Full-load ripple target | Additional loss at 125 W (% of DC loss) | Additional loss at 50 W (% of DC loss) |
+|---:|---:|---:|
+| 10% | 0.083 | 0.521 |
+| 20% | 0.333 | 2.083 |
+| 40% | 1.333 | 8.333 |
+
+![Relative increase in resistive winding loss as a function of the full-load ripple target. The light-load ratio rises because the DC current decreases while the absolute ripple remains fixed.](Figures/ripple-copper-loss.svg){#fig-ripple-copper-loss width=94%}
+
+Doubling ripple doubles the AC RMS current and quadruples the additional resistive loss for an unchanged winding resistance. However, the total RMS current at full load changes relatively little because the DC component dominates. This comparison does not establish which candidate has the lowest actual loss. The winding resistance can differ among designs, and skin and proximity effects make the resistance at switching harmonics different from DC resistance. Core loss is not included. These effects must be evaluated during magnetic design.
+
+The next step is to check inductance tolerance, bias and operating margins before choosing an initial nominal inductance.
+
 ## Remaining power stage design
 
-Inductor RMS current and tolerance analysis, capacitor sizing, semiconductor selection, input filter and switching simulation are pending.
+Inductance tolerance and initial inductance selection, capacitor sizing, semiconductor selection, input filter and switching simulation are pending.
 
 # Magnetics and thermal design
 
@@ -1010,3 +1215,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.2 draft | Added the inductor ripple ratio definition and candidate inductance comparison (CALC-008), with current waveforms and inductance-versus-ripple plot. |
 | 0.5.3 draft | Added CALC-009: light-load ripple, CCM boundary, critical inductance and critical output power, with three explanatory figures. |
 | 0.5.4 draft | Clarified ripple amplitude notation, resistive loading and the change in relative ripple with load power; added two explanatory figures. |
+| 0.5.5 draft | Added CALC-010: physical meaning and integral derivation of RMS current, candidate calculations and relative copper loss, with five explanatory figures. |
