@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.9 draft"
+subtitle: "Engineering Design Report | v0.5.10 draft"
 lang: en
 format:
   typst:
@@ -1758,9 +1758,168 @@ The combined waveform is calculated by integrating the ideal triangular current,
 
 The current preliminary capacitor-bank requirements are therefore at least 22.675 µF effective capacitance (rounded from the 50 mV allocation), no more than 23.21 mΩ effective ESR and approximately 7.33 nH maximum effective series inductance under the 50/40/10 mV allocation. These are provisional model-based targets, not independent final component ratings. The full 100 mV allocation leaves no explicit allowance for unmodeled ringing, so practical design should retain additional margin. Capacitance derating, ESR variation with frequency and temperature, capacitor RMS current and load transients must be evaluated before selecting the bank.
 
+### Capacitor RMS ripple current and ESR loss
+
+Study references: Erickson and Maksimović, Chapters 2 and 3 (steady-state analysis and losses). The triangular current RMS derivation in CALC-010 is reused here.
+
+#### Capacitor current
+
+Kirchhoff's current law at the output node gives
+
+$$
+i_L(t)=i_o(t)+i_C(t).
+$$
+
+Separating the inductor current into DC and AC components, and using the small output voltage ripple approximation for a resistive load,
+
+$$
+i_L(t)=I_L+\widetilde i_L(t),
+\qquad i_o(t)\approx I_o.
+$$
+
+Therefore,
+
+$$
+i_C(t)\approx I_L+\widetilde i_L(t)-I_o.
+$$
+
+Since $I_L=I_o$ in periodic steady state, the DC terms cancel:
+
+$$
+\boxed{i_C(t)\approx\widetilde i_L(t)}.
+$$
+
+![Inductor, load and capacitor current waveforms. The load receives approximately the DC component, while the capacitor carries the triangular AC component. Vertical scales are expanded for explanation.](Figures/capacitor-current-components.svg){#fig-cap-current-components width=90%}
+
+The approximately 9 A full-load output current is not the continuous current carried by the output capacitor. Its steady-state current is predominantly the alternating component, with positive current charging the capacitor and negative current discharging it. The approximation neglects the small AC load current.
+
+#### CALC-015: Capacitor RMS current
+
+From the triangular ripple integral derived in CALC-010,
+
+$$
+I_{AC,rms}=\frac{\Delta i_{L,pp}}{\sqrt{12}}.
+$$
+
+The corresponding capacitor current is
+
+$$
+\boxed{I_{C,rms}\approx\frac{\Delta i_{L,pp}}{\sqrt{12}}}.
+$$
+
+Unlike the total inductor RMS current,
+
+$$
+I_{L,rms}=\sqrt{I_L^2+\frac{\Delta i_{L,pp}^2}{12}},
+$$
+
+the capacitor RMS expression does not contain the DC load current.
+
+At 36 V input, 14 V output, nominal 33 µH inductance and 200 kHz, the peak-to-peak current ripple is 1.29630 A:
+
+$$
+I_{C,rms,nom}=\frac{1.29630}{\sqrt{12}}
+=0.37421\ \mathrm A.
+$$
+
+At the worst normal ripple corner from CALC-011 (36 V input, 14.42 V output, 26.4 µH effective inductance and 190 kHz),
+
+$$
+I_{C,rms,max}=\frac{1.72328}{\sqrt{12}}
+=0.49747\ \mathrm A.
+$$
+
+![Comparison of nominal full-load DC inductor current, total inductor RMS current and capacitor RMS current on a common horizontal scale.](Figures/capacitor-inductor-rms.svg){#fig-cap-inductor-rms width=90%}
+
+Approximately 0.5 A RMS is the preliminary steady-state capacitor-bank current requirement. Load steps and startup can produce larger instantaneous currents, which must be evaluated separately.
+
+#### CALC-016: ESR power dissipation
+
+The ESR voltage and instantaneous power are
+
+$$
+v_{ESR}(t)=R_{ESR}i_C(t),
+\qquad
+p_{ESR}(t)=v_{ESR}(t)i_C(t)=R_{ESR}i_C^2(t).
+$$
+
+Averaging over one period for a constant ESR,
+
+$$
+P_{ESR}=\frac{R_{ESR}}{T_s}
+\int_0^{T_s}i_C^2(t)\,dt.
+$$
+
+Using the RMS definition,
+
+$$
+\boxed{P_{ESR}=I_{C,rms}^2R_{ESR}}.
+$$
+
+Substituting the triangular ripple RMS expression,
+
+$$
+\boxed{P_{ESR}\approx\frac{\Delta i_{L,pp}^2}{12}R_{ESR}}.
+$$
+
+At a fixed ripple current, doubling ESR doubles the loss. At fixed ESR, doubling the ripple current quadruples the loss.
+
+![ESR dissipation versus ESR for several peak-to-peak ripple currents, including the nominal and worst normal design cases.](Figures/capacitor-esr-loss.svg){#fig-cap-esr-loss width=94%}
+
+Using the provisional 23.2115 mΩ ESR limit established in CALC-013,
+
+$$
+P_{ESR,max}\approx(0.49747)^2(0.0232115)
+=5.744\ \mathrm{mW}.
+$$
+
+| Effective ESR (mΩ) | Estimated ESR loss at 1.72328 A pp (mW) |
+|---:|---:|
+| 5 | 1.237 |
+| 10 | 2.475 |
+| 20 | 4.950 |
+| 23.21 | 5.744 |
+| 50 | 12.374 |
+
+Under this simplified model, capacitor ESR loss is small. The preliminary ESR limit is primarily driven by the output voltage ripple allocation, not by a demonstrated thermal constraint. Thermal suitability is not yet verified.
+
+#### Ripple current rating and lifetime
+
+A rated ripple current is an allowable AC RMS current under specified operating conditions, not a voltage rating. It is necessary to compare the calculated ripple with the rating at the applicable frequency and temperature. The total bank rating cannot simply be assumed to be the sum of individual ratings unless the current sharing is established.
+
+![Simplified thermal path from internal ESR dissipation to the capacitor case and surroundings.](Figures/capacitor-thermal-path.svg){#fig-cap-thermal-path width=85%}
+
+A first-order steady-state thermal estimate is
+
+$$
+T_{hotspot}\approx T_{ambient}+P_{ESR}R_{\theta}.
+$$
+
+The thermal resistance in this equation is the effective hotspot-to-ambient thermal resistance, which depends on the selected capacitor and mounting. It is not yet known. The design ambient range extends to 50 degrees Celsius; local air temperature can be higher due to nearby dissipating components. For wet aluminum electrolytic capacitors, increased internal temperature can accelerate aging. The manufacturer's frequency correction factors, allowable temperature rise and lifetime model must be applied to the actual series. See the Nippon Chemi-Con lifetime guidance and Nichicon technical FAQ in the references.
+
+The constant ESR approximation can be refined using RMS Fourier components and the ESR at each harmonic and temperature:
+
+$$
+P_{ESR}=\sum_{n=1}^{\infty}
+I_{n,rms}^2R_{ESR}(nf_{sw},T).
+$$
+
+An FFT of the simulated or measured current can support this calculation. Actual temperature and lifetime cannot be predicted from the present data alone.
+
+For initial screening, I propose a 25% margin over the calculated maximum steady-state RMS current:
+
+$$
+I_{C,rated,target}\geq1.25(0.49747)
+=0.62184\ \mathrm A_{rms}.
+$$
+
+I round the screening target upward to 0.65 A RMS for the effective capacitor bank at the relevant frequency and temperature. This is a provisional engineering allowance, not a manufacturer derating requirement or a verification of transient current capability. It may be revised when actual capacitor technology, parts and current sharing are established.
+
+The remaining tasks are effective capacitance derating, load-transient charge requirements, parallel bank design and component selection. No final capacitor bank has been selected.
+
 ## Remaining power stage design
 
-Capacitor ripple current, effective capacitance and transient sizing, semiconductor selection, input filter and switching simulation are pending.
+Effective capacitance derating, capacitor transient sizing and selection, semiconductor selection, input filter and switching simulation are pending.
 
 # Magnetics and thermal design
 
@@ -1791,6 +1950,9 @@ No current-design simulation or hardware measurement has been completed in this 
 - Texas Instruments, [How the Switching Frequency Affects the Performance of Buck Converter (SLVAED3A)](https://www.ti.com/lit/an/slvaed3a/slvaed3a.pdf).
 - Texas Instruments, [Power MOSFET Gate Driver Bias Optimization (SLUA958)](https://www.ti.com/lit/ug/slua958/slua958.pdf).
 
+- Nippon Chemi-Con, [Lifetime of Aluminum Electrolytic Capacitors](https://www.chemi-con.co.jp/en/faq/detail.php?id=alLifetime).
+- Nichicon, [Frequently Asked Questions](https://www.nichicon.com/en-us/faq/), capacitor life and ESR.
+
 # Revision history
 
 | Revision | Notes |
@@ -1812,3 +1974,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.7 draft | Added CALC-011, inductance sensitivity, worst-case sizing and provisional DD-003 (33 µH), including three figures. |
 | 0.5.8 draft | Added output capacitor function and CALC-012 ideal effective capacitance sizing, including four explanatory figures. |
 | 0.5.9 draft | Added real capacitor series RLC model, CALC-013 ESR and CALC-014 ESL sizing, combined ripple waveforms and five explanatory figures. |
+| 0.5.10 draft | Added CALC-015 capacitor RMS current and CALC-016 ESR loss, thermal and ripple rating considerations, with four explanatory figures. |
