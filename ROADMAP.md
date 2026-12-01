@@ -14,14 +14,14 @@
   - [x] 1.5.3 Light-load ripple and CCM boundary (CALC-009)
   - [x] 1.5.4 RMS current and relative winding losses (CALC-010)
   - [x] 1.5.5 Inductance tolerance and initial design decision (CALC-011, DD-003: 33 µH provisional)
-- [ ] 1.6 Output capacitor sizing, ESR and ESL
+- [x] 1.6 Preliminary output capacitor sizing, ESR and ESL
   - [x] 1.6.1 Output capacitor role
   - [x] 1.6.2 Ideal effective capacitance (CALC-012)
   - [x] 1.6.3 ESR and ESL contributions (CALC-013 and CALC-014)
   - [x] 1.6.4 Capacitor RMS ripple current and ESR loss (CALC-015–016)
   - [x] 1.6.5 Effective capacitance derating (CALC-017)
   - [x] 1.6.6 Preliminary load-transient sizing (CALC-018–019; closed-loop verification pending)
-  - [ ] 1.6.7 Parallel capacitor bank and provisional selection
+  - [x] 1.6.7 Parallel capacitor bank and provisional selection (CALC-020, DD-004)
 - [ ] 1.7 Semiconductor selection and electrical stresses
 - [ ] 1.8 Input filter design and damping
 - [ ] 1.9 Switching simulation
@@ -69,4 +69,4 @@
 - [ ] Requirements verification
 - [ ] Final report
 
-Current task: 1.6.7 Parallel capacitor bank and provisional selection. Transient example: 50.46 µF effective at 10 µs assumed delay and 2 V capacitive budget; not a final requirement. No capacitor technology or part number finalized. Preliminary capacitor bank RMS screening target: 0.65 A at applicable frequency and temperature. Provisional ripple allocation: 50 mV capacitive, 40 mV ESR, 10 mV ESL. Working output inductance: 33 µH nominal, 26.4 µH minimum effective under provisional assumptions. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.
+Current task: 1.7 Semiconductor selection and electrical stresses. Working output bank: 2 × Panasonic 25SVPT100M, 200 µF nominal, 160 µF initial tolerance minimum, 12 mΩ reference ESR; final temperature, lifetime, ESL and closed-loop transient verification pending. Preliminary capacitor bank RMS screening target: 0.65 A at applicable frequency and temperature. Provisional ripple allocation: 50 mV capacitive, 40 mV ESR, 10 mV ESL. Working output inductance: 33 µH nominal, 26.4 µH minimum effective under provisional assumptions. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.

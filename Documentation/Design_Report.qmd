@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.12 draft"
+subtitle: "Engineering Design Report | v0.5.13 draft"
 lang: en
 format:
   typst:
@@ -2242,9 +2242,195 @@ The actual load is resistive, so its current changes with output voltage during 
 
 The next task is parallel capacitor-bank impedance and current sharing, followed by provisional component selection. Final capacitance and closed-loop transient verification remain open.
 
+### Parallel capacitor bank and provisional component selection
+
+Study references: Erickson and Maksimović, Chapters 2, 3 and 7; Panasonic SVPT series technical data; Murata SimSurfing. The frequency-domain analysis also provides a foundation for PCB power integrity.
+
+The earlier calculations established a 22.675 µF effective capacitance target for steady-state ripple, a 23.21 mΩ ESR allocation, a 7.33 nH ESL allocation, and a 0.65 A RMS screening target. The illustrative load-transient calculation required 50.46 µF effective capacitance with a 10 µs assumed control delay and a 2 V capacitive excursion budget. These are provisional design inputs, not verified limits on the closed-loop behavior.
+
+#### Parallel connection
+
+![Three capacitor branches modeled as series RLC circuits connected in parallel.](Figures/parallel-capacitor-rlc.svg){#fig-parallel-capacitor-rlc width=88%}
+
+The ideal capacitance of parallel branches is
+
+$$
+C_{\mathrm{total}}=\sum_{k=1}^{N}C_k.
+$$
+
+For N identical series RLC branches, with symmetric connections, negligible mutual coupling and no common series parasitics,
+
+$$
+C_{\mathrm{total}}=NC,\qquad
+R_{\mathrm{ESR,total}}=\frac{R_{\mathrm{ESR}}}{N},\qquad
+L_{\mathrm{ESL,total}}=\frac{L_{\mathrm{ESL}}}{N}.
+$$
+
+Common connection inductance does not divide by the number of branches. For nonidentical capacitors, a single series RLC approximation may not represent the network across frequency.
+
+#### Impedance and self-resonance
+
+A first-order real capacitor model gives
+
+$$
+Z_C(j\omega)=R_{ESR}+j\omega L_{ESL}+\frac{1}{j\omega C}
+=R_{ESR}+j\left(\omega L_{ESL}-\frac{1}{\omega C}\right).
+$$
+
+The impedance magnitude is
+
+$$
+|Z_C|=\sqrt{R_{ESR}^2+
+\left(\omega L_{ESL}-\frac{1}{\omega C}\right)^2}.
+$$
+
+At self-resonance the reactive terms cancel:
+
+$$
+\omega L_{ESL}=\frac{1}{\omega C},
+\qquad
+\boxed{f_{SRF}=\frac{1}{2\pi\sqrt{L_{ESL}C}}}.
+$$
+
+Below self-resonance the branch is capacitive; above it the branch is inductive. At resonance the impedance magnitude equals ESR in this constant-parameter model.
+
+![Illustrative series RLC impedance, with 100 µF, 24 mΩ and 5 nH, compared with a second curve at 10 nH. The ESL values are assumed for teaching, not extracted from a selected component.](Figures/capacitor-impedance-srf.svg){#fig-cap-impedance-srf width=94%}
+
+For the 5 nH example, the resonance is approximately 225.1 kHz and the magnitude at 200 kHz is 24.06 mΩ. Actual component impedance varies with frequency and temperature and should be obtained from measured characteristic data or manufacturer models.
+
+#### Current sharing and antiresonance
+
+For parallel dissimilar branches,
+
+$$
+\boxed{Z_{\mathrm{bank}}=\left(\sum_{k=1}^{N}\frac{1}{Z_k}\right)^{-1}}.
+$$
+
+The complex phasor current in branch k at a given frequency is
+
+$$
+\boxed{I_k=I_{\mathrm{total}}
+\frac{1/Z_k}{\sum_{m=1}^{N}1/Z_m}}.
+$$
+
+Current sharing depends on complex admittance, not just on nominal capacitance. A 100 µF polymer capacitor and a 10 µF ceramic capacitor do not necessarily share ripple current in a 10:1 ratio at every frequency. Branches with different self-resonant frequencies can produce an antiresonance, where inductive and capacitive susceptances cancel and the parallel impedance increases. Real ESR can damp this peak. Adding different capacitor values without checking impedance is not necessarily beneficial.
+
+![Illustrative antiresonance of two dissimilar low-loss RLC branches and their parallel combination. Values are chosen to demonstrate the phenomenon, not to model the selected polymer capacitors.](Figures/capacitor-antiresonance.svg){#fig-cap-antiresonance width=94%}
+
+#### Manufacturer-based candidate comparison
+
+I screened three Panasonic conductive-polymer aluminum capacitors and one Murata X7R MLCC using the manufacturer product pages and SVPT series catalog.
+
+| Part number | Nominal C (µF) | Rated voltage (V) | ESR (mΩ) | Rated ripple current (A RMS) |
+|---|---:|---:|---:|---:|
+| 25SVPT100M | 100 | 25 | 24 | 3.2 |
+| 25SVPT180M | 180 | 25 | 16 | 4.65 |
+| 35SVPT120M | 120 | 35 | 18 | 4.4 |
+| GRM32ER71E226KE15L | 22 | 25 | Characteristic data required | Separate check required |
+
+The SVPT catalog specifies the maximum ESR at 20 °C over 100–300 kHz and the rated ripple current at 100 kHz and 105 °C. Its ripple-current frequency correction factor is 1 from 100 kHz to below 500 kHz. These conditions are relevant to the 200 kHz working frequency but do not establish ESR across the complete temperature and lifetime envelope. Higher ripple harmonics also require separate consideration.
+
+The polymer parts have ±20% initial capacitance tolerance. The Murata 22 µF candidate is an X7R, 1210-size, ±10% nominal-tolerance part. Its effective capacitance at operating bias, ESR and ESL have not yet been extracted from SimSurfing. I do not count it toward the guaranteed capacitance.
+
+| Configuration | Nominal capacitance (µF) | Initial tolerance minimum (µF) | Reference ESR model (mΩ) |
+|---|---:|---:|---:|
+| 1 × 25SVPT100M | 100 | 80 | 24 |
+| 1 × 25SVPT180M | 180 | 144 | 16 |
+| 1 × 35SVPT120M | 120 | 96 | 18 |
+| 2 × 25SVPT100M | 200 | 160 | 12 |
+
+The initial minimum values do not include temperature or aging changes. The single 100 µF candidate slightly exceeds the provisional 23.21 mΩ ESR allocation; this does not necessarily imply failure of the total ripple requirement. The 180 µF single-part option and the 35 V option remain viable alternatives. No procurement or physical verification has been performed.
+
+#### CALC-020: Preliminary two-capacitor bank
+
+![Two polarized 100 µF polymer capacitors connected in parallel at the output. Both positive terminals connect to the 14 V rail.](Figures/output-polymer-bank.svg){#fig-output-polymer-bank width=88%}
+
+For two 25SVPT100M capacitors, the initial nominal and tolerance-minimum capacitances are
+
+$$
+C_{\mathrm{nom}}=2(100)=200\ \mu\mathrm F,
+\qquad C_{\mathrm{min,initial}}=2(100)(0.8)=160\ \mu\mathrm F.
+$$
+
+For identical ESR and symmetric current sharing, the reference ESR model is
+
+$$
+R_{\mathrm{ESR,bank}}=\frac{24}{2}=12\ \mathrm{m}\Omega.
+$$
+
+At the worst normal inductor ripple of 1.72328 A pp and minimum frequency of 190 kHz,
+
+$$
+\Delta v_{C,pp}=
+\frac{1.72328}{8(190000)(160\times10^{-6})}
+=7.09\ \mathrm{mV}
+$$
+
+$$
+\Delta v_{ESR,pp}=1.72328(0.012)=20.68\ \mathrm{mV}.
+$$
+
+If the modeled effective ESL satisfies the previously allocated 10 mV ripple budget, the conservative sum becomes
+
+$$
+\Delta v_{o,pp}\lesssim7.09+20.68+10=37.77\ \mathrm{mV}.
+$$
+
+This is a conditional model-based estimate using initial minimum capacitance, reference ESR and an assumed ESL budget. The actual effective ESL and temperature/end-of-life behavior are not verified. Switching-edge ringing is not included.
+
+With identical branches, the maximum normal steady-state capacitor-bank current of 0.49747 A RMS divides equally:
+
+$$
+I_{C1,rms}=I_{C2,rms}\approx\frac{0.49747}{2}
+=0.24874\ \mathrm A.
+$$
+
+The constant-ESR estimate gives
+
+$$
+P_{ESR,each}=(0.24874)^2(0.024)
+\approx1.485\ \mathrm{mW},
+\qquad
+P_{ESR,bank}\approx2.970\ \mathrm{mW}.
+$$
+
+For the illustrative 10 µs effective controller delay and 17.68 µs nominal rise time from CALC-019, the removed charge is 100.925 µC. At 160 µF,
+
+$$
+|\Delta V_C|\approx\frac{100.925\ \mu\mathrm C}{160\ \mu\mathrm F}
+=0.631\ \mathrm V.
+$$
+
+The initial ESR step in the same simplified model is approximately 5.35714 A multiplied by 12 mΩ, or 64.3 mV. The capacitive excursion is below the illustrative 2 V budget, but this is not a closed-loop validation.
+
+#### DD-004: Provisional output capacitor selection
+
+I select two Panasonic 25SVPT100M capacitors as the working bulk output bank for initial simulations and schematic planning. This gives lower modeled ESR than a single 180 µF part and two shorter E7 packages, at the expense of greater PCB footprint and part count. A single 25SVPT180M or 35SVPT120M remains an alternative. Optional 22 µF Murata MLCC footprints may be reserved, initially unpopulated, pending high-frequency impedance and ringing assessment.
+
+| Parameter | Working value or status |
+|---|---|
+| Bulk capacitor | 2 × Panasonic 25SVPT100M |
+| Nominal bank capacitance | 200 µF |
+| Initial tolerance minimum | 160 µF |
+| Reference equivalent ESR | 12 mΩ |
+| Rated voltage per part | 25 V |
+| Effective ESL | Not verified |
+| Model-based ripple sum | 37.77 mV pp, conditional |
+| Model-based capacitive load-step excursion | 0.631 V, illustrative |
+
+The 25 V rating exceeds the specified 16.8 V transient limit, but manufacturer application and surge guidance must still be respected. The selected bulk capacitance is larger than the earlier illustrative 68–100 µF effective candidates. It increases stored energy and startup charge demand and lowers the LC natural frequency. Ignoring damping,
+
+$$
+f_{LC}=\frac{1}{2\pi\sqrt{LC}}
+=\frac{1}{2\pi\sqrt{33\times10^{-6}(200\times10^{-6})}}
+\approx1.959\ \mathrm{kHz}.
+$$
+
+This frequency is not the closed-loop bandwidth. The control model and startup circuit must be designed for the actual capacitor range. More capacitance is not automatically better. Final selection requires manufacturer models, temperature and lifetime bounds, layout parasitics, impedance and transient simulations, and practical availability and cost review.
+
 ## Remaining power stage design
 
-Parallel capacitor bank design and selection, closed-loop transient verification, semiconductor selection, input filter and switching simulation are pending.
+Final capacitor-bank verification, closed-loop transient verification, semiconductor selection, input filter and switching simulation are pending.
 
 # Magnetics and thermal design
 
@@ -2282,6 +2468,9 @@ No current-design simulation or hardware measurement has been completed in this 
 - TDK, [EIA ceramic capacitor temperature characteristic codes](https://product.tdk.com/en/contact/faq/capacitors-0051.html).
 - Panasonic, [Conductive polymer capacitor DC bias characteristics](https://industrial.panasonic.com/ww/faq/faq0006), and [Basic Knowledge of Capacitors](https://industrial.panasonic.com/ww/ds/ss/technical/b3).
 
+- Panasonic Industry, [25SVPT100M](https://industrial.panasonic.com/ww/products/pt/os-con/models/25SVPT100M), [25SVPT180M](https://industrial.panasonic.com/ww/products/pt/os-con/models/25SVPT180M), [35SVPT120M](https://industrial.panasonic.com/ww/products/pt/os-con/models/35SVPT120M), and [SVPT series catalog](https://industrial.panasonic.com/cdbs/www-data/pdf/AAB8000/AAB8000C268.pdf), characteristics table and frequency correction factors.
+- Murata, [GRM32ER71E226KE15L SimSurfing](https://ds.murata.com/simsurfing/mlcc.html?oripartnumbers=%5B%22GRM32ER71E226KE15L%22%5D&partnumbers=%5B%22GRM32ER71E226KE15%22%5D).
+
 # Revision history
 
 | Revision | Notes |
@@ -2306,3 +2495,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.10 draft | Added CALC-015 capacitor RMS current and CALC-016 ESR loss, thermal and ripple rating considerations, with four explanatory figures. |
 | 0.5.11 draft | Added CALC-017 effective capacitance derating, dielectric codes, technology comparison and six explanatory figures. |
 | 0.5.12 draft | Added CALC-018 and CALC-019, load-step charge balance, slew time and capacitance sensitivity, with five figures. |
+| 0.5.13 draft | Added CALC-020 parallel-bank impedance and preliminary component sizing, DD-004, real part references and four technical figures. |
