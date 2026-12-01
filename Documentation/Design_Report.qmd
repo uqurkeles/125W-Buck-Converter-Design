@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.13 draft"
+subtitle: "Engineering Design Report | v0.5.14 draft"
 lang: en
 format:
   typst:
@@ -2428,9 +2428,231 @@ $$
 
 This frequency is not the closed-loop bandwidth. The control model and startup circuit must be designed for the actual capacitor range. More capacitance is not automatically better. Final selection requires manufacturer models, temperature and lifetime bounds, layout parasitics, impedance and transient simulations, and practical availability and cost review.
 
+{{< pagebreak >}}
+
+## Semiconductor selection and electrical stresses
+
+Study references: Erickson and Maksimović, Chapters 3 and 4 (steady-state losses and switch realization); Converter Circuits, switch realization.
+
+| Parameter | Working value |
+|---|---:|
+| Normal input voltage | 24–36 V |
+| Input survival transient | 44 V |
+| Nominal output voltage | 14 V |
+| Nominal load range | 50–125 W |
+| Switching frequency | 200 kHz |
+| Nominal output inductance | 33 µH |
+| Nominal output capacitance | 200 µF |
+| Topology | Asynchronous buck |
+
+The semiconductor electrical stresses must be established before selecting individual parts. This analysis assumes ideal CCM, triangular inductor ripple and small output voltage ripple.
+
+### MOSFET and diode current waveforms
+
+![Working asynchronous buck power stage. The ideal switch represents the high-side MOSFET; the freewheeling diode anode connects to return.](Figures/semiconductor-current-paths.svg){#fig-semiconductor-current-paths width=92%}
+
+During ON, the MOSFET carries the inductor current and the diode blocks:
+
+$$
+i_{Q1}(t)=i_L(t),\qquad i_{D1}(t)=0.
+$$
+
+During OFF, the MOSFET blocks and the freewheeling diode carries the inductor current:
+
+$$
+i_{Q1}(t)=0,\qquad i_{D1}(t)=i_L(t).
+$$
+
+Ignoring commutation and parasitic currents, the instantaneous sum is
+
+$$
+\boxed{i_L(t)=i_{Q1}(t)+i_{D1}(t)}.
+$$
+
+![Inductor, MOSFET and diode currents at the four nominal input and load corners. Each panel uses the same current scale.](Figures/semiconductor-current-waveforms.svg){#fig-semiconductor-waveforms width=98%}
+
+Increasing input voltage reduces duty cycle at a fixed output voltage. The MOSFET conducts for less of each period, while the diode conducts for longer. The current stresses therefore have different worst-case operating points.
+
+### Average current
+
+The MOSFET average current is evaluated over the entire switching period, including its zero-current interval:
+
+$$
+I_{Q1,avg}=\frac{1}{T_s}\int_0^{T_s}i_{Q1}(t)dt
+=\frac{1}{T_s}\int_0^{DT_s}i_L(t)dt.
+$$
+
+The current ramps linearly from its minimum to maximum in the ON interval. Its mean within that interval is
+
+$$
+\frac{I_{L,min}+I_{L,max}}{2}=I_L.
+$$
+
+![Trapezoidal area under the MOSFET current in the ON interval, with zero current during OFF.](Figures/mosfet-average-current.svg){#fig-mosfet-avg width=85%}
+
+The area is the product of the interval duration and its mean current. Dividing by the full period gives
+
+$$
+\boxed{I_{Q1,avg}=\frac{I_LDT_s}{T_s}=DI_L}.
+$$
+
+The diode conducts during OFF:
+
+$$
+I_{D1,avg}=\frac{1}{T_s}\int_{DT_s}^{T_s}i_L(t)dt
+$$
+
+$$
+\boxed{I_{D1,avg}=(1-D)I_L}.
+$$
+
+The sum of the average currents is the average inductor current,
+
+$$
+I_{Q1,avg}+I_{D1,avg}=I_L.
+$$
+
+### RMS current
+
+The inductor RMS current from CALC-010 is
+
+$$
+I_{L,rms}=\sqrt{I_L^2+\frac{\Delta i_{L,pp}^2}{12}}.
+$$
+
+For the MOSFET, only the ON interval contributes to the mean square:
+
+$$
+I_{Q1,rms}^2=\frac{1}{T_s}\int_0^{DT_s}i_L^2(t)dt.
+$$
+
+The mean square of a linear ramp from minimum to maximum is the DC current squared plus the ripple mean square, independently of the duration of that ramp:
+
+$$
+\frac{1}{DT_s}\int_0^{DT_s}i_L^2(t)dt
+=I_L^2+\frac{\Delta i_{L,pp}^2}{12}.
+$$
+
+Therefore,
+
+$$
+I_{Q1,rms}^2=D\left(I_L^2+\frac{\Delta i_{L,pp}^2}{12}\right)
+$$
+
+$$
+\boxed{I_{Q1,rms}=
+\sqrt{D\left(I_L^2+\frac{\Delta i_{L,pp}^2}{12}\right)}}.
+$$
+
+The diode current is a descending ramp during OFF. Its mean square over the conducting interval is identical to that of the rising ramp:
+
+$$
+\boxed{I_{D1,rms}=
+\sqrt{(1-D)\left(I_L^2+\frac{\Delta i_{L,pp}^2}{12}\right)}}.
+$$
+
+Equivalently,
+
+$$
+I_{Q1,rms}=\sqrt D I_{L,rms},
+\qquad I_{D1,rms}=\sqrt{1-D}I_{L,rms}.
+$$
+
+The square-root duty factor is important. For a simple illustrative rectangular current pulse of 10 A at 25% duty,
+
+$$
+I_{avg}=10(0.25)=2.5\ \mathrm A,
+\qquad I_{rms}=\sqrt{10^2(0.25)}=5\ \mathrm A.
+$$
+
+![Illustrative rectangular current and its square, demonstrating why the average and RMS duty factors differ.](Figures/semiconductor-rms-duty-example.svg){#fig-semiconductor-rms-example width=90%}
+
+The corresponding resistive conduction loss is $5^2R_{DS(on)}$, not $2.5^2R_{DS(on)}$. Using the average current in this example would underestimate the loss by a factor of four. As a consistency check in the ideal buck, the squared switch and diode RMS currents sum to the squared inductor RMS current.
+
+### CALC-021: Semiconductor current stresses
+
+At nominal full load, 24 V input, 14 V output, 33 µH and 200 kHz,
+
+$$
+I_L=8.92857\ \mathrm A,\qquad D=\frac{14}{24}=0.58333,
+\qquad \Delta i_{L,pp}=0.88384\ \mathrm A.
+$$
+
+The MOSFET average and RMS currents are
+
+$$
+I_{Q1,avg}=0.58333(8.92857)=5.20833\ \mathrm A
+$$
+
+$$
+I_{Q1,rms}=
+\sqrt{0.58333\left(8.92857^2+\frac{0.88384^2}{12}\right)}
+=6.82209\ \mathrm A.
+$$
+
+For the diode,
+
+$$
+I_{D1,avg}=(1-0.58333)(8.92857)=3.72024\ \mathrm A
+$$
+
+$$
+I_{D1,rms}=
+\sqrt{0.41667\left(8.92857^2+\frac{0.88384^2}{12}\right)}
+=5.76572\ \mathrm A.
+$$
+
+| Input (V) | Load (W) | MOSFET avg (A) | MOSFET RMS (A) | Diode avg (A) | Diode RMS (A) |
+|---:|---:|---:|---:|---:|---:|
+| 24 | 50 | 2.083 | 2.735 | 1.488 | 2.311 |
+| 24 | 125 | 5.208 | 6.822 | 3.720 | 5.766 |
+| 36 | 50 | 1.389 | 2.239 | 2.183 | 2.807 |
+| 36 | 125 | 3.472 | 5.573 | 5.456 | 6.986 |
+
+![Nominal RMS current comparison at the four input and load corners.](Figures/semiconductor-rms-corners.svg){#fig-semiconductor-rms-corners width=95%}
+
+MOSFET RMS current is largest at low input voltage and full load; diode RMS current is largest at high input voltage and full load. These conditions will be used separately for thermal design.
+
+### Current stresses with provisional tolerances
+
+I retain the conservative fixed nominal full-load resistance of 1.568 Ω, maximum static output voltage of 14.42 V, minimum effective inductance of 26.4 µH and minimum switching frequency of 190 kHz from CALC-011. This corresponds to 9.19643 A average current and approximately 132.61 W at the resistor, rather than an exact 125 W constant-power load. It is a conservative sizing corner, not a new required output power.
+
+| Parameter | 24 V input | 36 V input |
+|---|---:|---:|
+| Duty cycle (%) | 60.08 | 40.06 |
+| Inductor ripple (A pp) | 1.148 | 1.723 |
+| MOSFET average (A) | 5.526 | 3.684 |
+| MOSFET RMS (A) | 7.133 | 5.829 |
+| Diode average (A) | 3.671 | 5.513 |
+| Diode RMS (A) | 5.814 | 7.131 |
+| Common peak (A) | 9.770 | 10.058 |
+
+The MOSFET reaches the peak inductor current immediately before turn-off; the diode takes over that current at the start of OFF. Thus the ideal peak conduction currents are
+
+$$
+\boxed{I_{Q1,pk}=I_{D1,pk}=I_L+\frac{\Delta i_{L,pp}}{2}}.
+$$
+
+At 36 V input and the tolerance corner,
+
+$$
+I_{Q1,pk}=I_{D1,pk}=9.19643+\frac{1.72328}{2}
+=10.05807\ \mathrm A.
+$$
+
+The normal steady-state current requirements are summarized below. They are calculated electrical stresses, not datasheet current ratings.
+
+| Quantity | MOSFET (A) | Diode (A) |
+|---|---:|---:|
+| Maximum calculated average | 5.526 | 5.513 |
+| Maximum calculated RMS | 7.133 | 7.131 |
+| Maximum ideal peak | 10.058 | 10.058 |
+
+MOSFET turn-on current can exceed the ideal peak due to diode reverse recovery and parasitic charging. Startup, load steps, current limit, fault behavior, junction temperature, safe operating area and package limits remain to be assessed. The 44 V survival transient is not included as a normal operating corner. The next step is blocking voltage stress, including switching overshoot and the input survival requirement. No semiconductor has been selected yet.
+
 ## Remaining power stage design
 
-Final capacitor-bank verification, closed-loop transient verification, semiconductor selection, input filter and switching simulation are pending.
+Final capacitor-bank verification, closed-loop transient verification, semiconductor voltage stress, loss analysis and selection, input filter and switching simulation are pending.
 
 # Magnetics and thermal design
 
@@ -2496,3 +2718,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.11 draft | Added CALC-017 effective capacitance derating, dielectric codes, technology comparison and six explanatory figures. |
 | 0.5.12 draft | Added CALC-018 and CALC-019, load-step charge balance, slew time and capacitance sensitivity, with five figures. |
 | 0.5.13 draft | Added CALC-020 parallel-bank impedance and preliminary component sizing, DD-004, real part references and four technical figures. |
+| 0.5.14 draft | Added CALC-021 semiconductor current waveforms, average, RMS and peak current derivations, operating corners and five figures. |
