@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.5 draft"
+subtitle: "Engineering Design Report | v0.5.6 draft"
 lang: en
 format:
   typst:
@@ -1129,9 +1129,41 @@ $$
 | Total RMS at 125 W (A) | 8.932 | 8.943 | 8.988 |
 | Total RMS at 50 W (A) | 3.581 | 3.608 | 3.717 |
 
+The AC RMS current in the table refers only to the zero-average triangular component, not to the entire inductor current. For the 20% candidate at full load, the DC component is 8.92857 A and the AC component ranges from -0.892857 A to +0.892857 A. The negative AC component is a deviation below the average; the actual inductor current remains positive.
+
+![Decomposition of the full-load current into DC and triangular AC components for the 20% ripple candidate. The AC panel uses an expanded vertical scale.](Figures/inductor-ac-dc-rms.svg){#fig-inductor-ac-dc-rms width=90%}
+
+The ripple has zero average but nonzero RMS. Its RMS is the equivalent constant current producing the same average heating in a constant resistance.
+
+$$
+I_{AC,rms}=\frac{\Delta i_{L,pp}}{\sqrt{12}}
+=\frac{1.785714}{\sqrt{12}}
+=0.515491\ \mathrm{A}.
+$$
+
+The corresponding values for the 10% and 40% candidates are 0.257746 A and 1.030983 A. DC and zero-average AC RMS currents combine by adding their squares, not their amplitudes:
+
+$$
+I_{L,rms}=\sqrt{8.92857^2+0.515491^2}
+=8.94344\ \mathrm{A}.
+$$
+
 The candidate percentages refer to the full-load ripple ratios at 36 V input and 200 kHz, not the light-load ratios. Under the small output voltage ripple approximation, the capacitor also carries approximately this AC RMS current, which will be useful during capacitor sizing.
 
 #### Effect of ripple on winding loss
+
+The ripple ratio is defined by $r_L=\Delta i_{L,pp}/I_L$. Rearranging gives $\Delta i_{L,pp}=r_L I_L$. The following algebra shows why the RMS formula can be expressed entirely in terms of average current and ripple ratio.
+
+$$
+I_{L,rms}=\sqrt{I_L^2+\frac{(r_LI_L)^2}{12}}
+$$
+
+$$
+I_{L,rms}=\sqrt{I_L^2+\frac{r_L^2I_L^2}{12}}
+=\sqrt{I_L^2\left(1+\frac{r_L^2}{12}\right)}.
+$$
+
+Since the average current is positive in this operating condition, taking its square root outside the radical gives the following result.
 
 Substituting the ripple ratio into the RMS equation,
 
@@ -1139,12 +1171,53 @@ $$
 I_{L,rms}=I_L\sqrt{1+\frac{r_L^2}{12}}.
 $$
 
+For 20% ripple at full load,
+
+$$
+I_{L,rms}=8.92857\sqrt{1+\frac{0.2^2}{12}}
+=8.94344\ \mathrm{A}.
+$$
+
+The RMS current is only about 0.167% higher than the DC current, despite the 20% peak-to-peak ripple ratio.
+
 For a frequency-independent winding resistance,
 
 $$
 P_{cu}=I_L^2R_{DCR}
 \left(1+\frac{r_L^2}{12}\right).
 $$
+
+Expanding the winding loss expression separates the two contributions:
+
+$$
+P_{cu}=I_L^2R_{DCR}
++\frac{I_L^2r_L^2}{12}R_{DCR}
+=P_{cu,DC}+P_{cu,AC}.
+$$
+
+For illustration only, suppose the winding resistance is constant at 10 milliohms. At 125 W, with the 20% candidate,
+
+$$
+P_{cu,DC}=(125/14)^2(0.010)=0.797194\ \mathrm{W}
+$$
+
+$$
+P_{cu,AC}=(0.515491)^2(0.010)=0.002657\ \mathrm{W}.
+$$
+
+The total loss in this simplified resistance model is 0.799851 W.
+
+![DC and additional AC resistive winding losses for the 20% candidate with an illustrative constant 10 milliohm winding resistance. A magnified panel makes the small AC contribution visible.](Figures/rms-loss-components.svg){#fig-rms-loss-components width=90%}
+
+Dividing the AC contribution by the DC contribution cancels both the winding resistance and the square of average current:
+
+$$
+\frac{P_{cu,AC}}{P_{cu,DC}}
+=\frac{I_L^2r_L^2R_{DCR}}{12I_L^2R_{DCR}}
+=\frac{r_L^2}{12}.
+$$
+
+For 20% ripple, the ratio is 0.003333, equivalent to 0.333% additional loss relative to the DC-only loss. This percentage is not the converter's efficiency penalty or a percentage of output power. Actual high-frequency winding resistance can exceed the DC resistance; the 10 milliohm value is not a selected design parameter.
 
 The additional resistive loss due to ripple relative to the DC-only loss is
 
@@ -1216,3 +1289,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.3 draft | Added CALC-009: light-load ripple, CCM boundary, critical inductance and critical output power, with three explanatory figures. |
 | 0.5.4 draft | Clarified ripple amplitude notation, resistive loading and the change in relative ripple with load power; added two explanatory figures. |
 | 0.5.5 draft | Added CALC-010: physical meaning and integral derivation of RMS current, candidate calculations and relative copper loss, with five explanatory figures. |
+| 0.5.6 draft | Expanded AC RMS interpretation, ripple-ratio algebra and winding loss decomposition; added two explanatory figures and a constant-resistance numerical example. |
