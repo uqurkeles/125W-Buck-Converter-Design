@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.8 draft"
+subtitle: "Engineering Design Report | v0.5.9 draft"
 lang: en
 format:
   typst:
@@ -1576,9 +1576,191 @@ $$
 
 The 11.337 µF value is the ideal lower limit if the full ripple allowance is assigned to capacitance. The 22.675 µF value corresponds to the provisional 50 mV allocation. Neither is a final nominal capacitance. The next step is to examine ESR and ESL and their contributions to terminal voltage ripple before evaluating capacitor RMS current, capacitance derating and load transients.
 
+### ESR and ESL contributions
+
+Study references: Erickson and Maksimović, Chapters 2 and 3 (steady-state converter analysis and losses), and Converter Circuits. The following is a first-order series RLC model of the output capacitor.
+
+#### Real capacitor equivalent circuit
+
+A real capacitor can initially be modeled as an ideal capacitance in series with equivalent series resistance (ESR) and equivalent series inductance (ESL). ESR represents losses associated with the electrodes, internal connections and dielectric. ESL represents parasitic inductance associated with the physical construction and connections. Leakage and more complicated frequency-dependent effects are omitted here.
+
+![Simplified capacitor series RLC equivalent circuit. All three elements carry the same capacitor current.](Figures/capacitor-series-rlc.svg){#fig-capacitor-series-rlc width=90%}
+
+Applying Kirchhoff's voltage law,
+
+$$
+v_o(t)=v_C(t)+v_{ESR}(t)+v_{ESL}(t).
+$$
+
+Substituting the constitutive relations,
+
+$$
+\boxed{v_o(t)=v_C(t)+R_{ESR}i_C(t)+L_{ESL}\frac{di_C(t)}{dt}}.
+$$
+
+The three contributions have different waveforms even though they arise from the same current.
+
+#### CALC-013: ESR voltage ripple
+
+The ESR voltage follows Ohm's law:
+
+$$
+v_{ESR}(t)=i_C(t)R_{ESR}.
+$$
+
+Under the small output voltage ripple approximation, the capacitor current is approximately the triangular AC component of the inductor current. The ESR voltage is therefore triangular and in phase with that current.
+
+![Capacitor current and the corresponding ESR voltage. Both are triangular and have the same timing.](Figures/capacitor-esr-waveform.svg){#fig-capacitor-esr-waveform width=88%}
+
+The difference between maximum and minimum ESR voltage is
+
+$$
+\Delta v_{ESR,pp}=R_{ESR}(i_{C,max}-i_{C,min})
+$$
+
+$$
+\boxed{\Delta v_{ESR,pp}\approx R_{ESR}\Delta i_{L,pp}}.
+$$
+
+Unlike the ideal capacitive voltage, ESR voltage is directly proportional to current, rather than its integral.
+
+I provisionally allocate the 100 mV total peak-to-peak ripple allowance as follows. This is an internal conservative budget, not an allocation specified in the original MIT assignment.
+
+| Ripple contribution | Provisional allocation (mV pp) |
+|---|---:|
+| Ideal capacitive voltage | 50 |
+| ESR voltage | 40 |
+| ESL voltage from triangular current | 10 |
+| Total | 100 |
+
+![Provisional division of the output ripple allowance.](Figures/capacitor-ripple-allocation.svg){#fig-capacitor-ripple-allocation width=88%}
+
+Using the maximum normal inductor ripple from CALC-011,
+
+$$
+R_{ESR,max}=
+\frac{\Delta v_{ESR,pp,max}}{\Delta i_{L,pp,max}}
+=\frac{0.040}{1.72328}
+$$
+
+$$
+\boxed{R_{ESR,max}=23.21\ \mathrm{m}\Omega}.
+$$
+
+| Effective ESR (mΩ) | ESR ripple (mV pp) |
+|---:|---:|
+| 5 | 8.62 |
+| 10 | 17.23 |
+| 20 | 34.47 |
+| 30 | 51.70 |
+| 50 | 86.16 |
+
+For example, a 100 µF effective capacitance with 50 mΩ ESR produces only 11.34 mV of ideal capacitive ripple but 86.16 mV of ESR ripple at the stated worst-case operating point. A large capacitance alone is therefore insufficient. This example does not represent a selected component.
+
+#### CALC-014: ESL voltage ripple
+
+The inductive contribution depends on the rate of change of capacitor current:
+
+$$
+v_{ESL}(t)=L_{ESL}\frac{di_C(t)}{dt}.
+$$
+
+The derivative of a triangular current is piecewise constant. During the rising interval it is positive; during the falling interval it is negative.
+
+![Triangular capacitor current and the rectangular ESL voltage predicted by the ideal current-slope model.](Figures/capacitor-esl-waveform.svg){#fig-capacitor-esl-waveform width=88%}
+
+Using the ideal CCM inductor voltage equations and the small-ripple approximation,
+
+$$
+\left.\frac{di_C}{dt}\right|_{on}\approx
+\frac{V_g-V_o}{L},
+\qquad
+\left.\frac{di_C}{dt}\right|_{off}\approx-\frac{V_o}{L}.
+$$
+
+Thus,
+
+$$
+v_{ESL,on}\approx L_{ESL}\frac{V_g-V_o}{L}
+$$
+
+$$
+v_{ESL,off}\approx-L_{ESL}\frac{V_o}{L}.
+$$
+
+The peak-to-peak voltage is the difference between the two levels:
+
+$$
+\Delta v_{ESL,pp}\approx
+L_{ESL}\left(\frac{V_g-V_o}{L}+\frac{V_o}{L}\right).
+$$
+
+The output voltage cancels:
+
+$$
+\boxed{\Delta v_{ESL,pp}\approx L_{ESL}\frac{V_g}{L}}.
+$$
+
+Using the provisional 10 mV allocation, maximum input voltage and minimum effective output inductance,
+
+$$
+L_{ESL,max}=
+\frac{\Delta v_{ESL,pp,max}L_{\min}}{V_{g,max}}
+=\frac{0.010(26.4\times10^{-6})}{36}
+$$
+
+$$
+\boxed{L_{ESL,max}=7.33\ \mathrm{nH}}.
+$$
+
+The allowance refers to the effective series inductance of the modeled capacitor branch, including relevant connection inductance. PCB geometry matters at this scale. Switching-edge coupling, ringing and other high-frequency currents are not included in the triangular-current estimate; they require separate layout, simulation and measurement checks.
+
+#### Combining the voltage components
+
+The ideal capacitive voltage is the integral of the triangular current, the ESR voltage is proportional to the current, and the ESL voltage is proportional to its derivative. Their extrema do not generally coincide. Consequently, the sum of the three individual peak-to-peak values is a conservative upper bound within this approximate model, not an exact prediction of their combined peak-to-peak voltage:
+
+$$
+\boxed{\Delta v_{o,pp}\lesssim
+\frac{\Delta i_{L,pp}}{8f_{sw}C}
++R_{ESR}\Delta i_{L,pp}
++L_{ESL}\frac{V_g}{L}}.
+$$
+
+For an illustrative 33 µF effective capacitance, 20 mΩ effective ESR and 5 nH effective ESL, use the same worst-case normal operating point: 36 V input, 14.42 V output, 26.4 µH output inductance and 190 kHz. The duty cycle is 14.42/36.
+
+$$
+\Delta v_{C,pp}=
+\frac{1.723283}{8(190000)(33\times10^{-6})}
+=34.36\ \mathrm{mV}
+$$
+
+$$
+\Delta v_{ESR,pp}=0.020(1.723283)=34.47\ \mathrm{mV}
+$$
+
+$$
+\Delta v_{ESL,pp}=5\times10^{-9}
+\frac{36}{26.4\times10^{-6}}
+=6.82\ \mathrm{mV}.
+$$
+
+![Capacitive, ESR, ESL and combined terminal-voltage ripple for the illustrative series RLC model. All four panels use the same vertical scale and switching-period time axis. The ESL step is an idealized change in current slope, not a ringing prediction.](Figures/capacitor-combined-ripple.svg){#fig-capacitor-combined-ripple width=94%}
+
+| Contribution | Ripple (mV pp) |
+|---|---:|
+| Ideal capacitive | 34.36 |
+| ESR | 34.47 |
+| ESL | 6.82 |
+| Conservative sum (from unrounded values) | 75.64 |
+| Combined analytical waveform | 41.43 |
+
+The combined waveform is calculated by integrating the ideal triangular current, multiplying it by ESR, and multiplying its piecewise derivative by ESL. Its peak-to-peak value is found from the maximum and minimum of their instantaneous sum, including both sides of the ideal slope transitions. It is not a switching simulation or a hardware measurement.
+
+The current preliminary capacitor-bank requirements are therefore at least 22.675 µF effective capacitance (rounded from the 50 mV allocation), no more than 23.21 mΩ effective ESR and approximately 7.33 nH maximum effective series inductance under the 50/40/10 mV allocation. These are provisional model-based targets, not independent final component ratings. The full 100 mV allocation leaves no explicit allowance for unmodeled ringing, so practical design should retain additional margin. Capacitance derating, ESR variation with frequency and temperature, capacitor RMS current and load transients must be evaluated before selecting the bank.
+
 ## Remaining power stage design
 
-Capacitor ESR, ESL, ripple current, effective capacitance and transient sizing, semiconductor selection, input filter and switching simulation are pending.
+Capacitor ripple current, effective capacitance and transient sizing, semiconductor selection, input filter and switching simulation are pending.
 
 # Magnetics and thermal design
 
@@ -1629,3 +1811,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.6 draft | Expanded AC RMS interpretation, ripple-ratio algebra and winding loss decomposition; added two explanatory figures and a constant-resistance numerical example. |
 | 0.5.7 draft | Added CALC-011, inductance sensitivity, worst-case sizing and provisional DD-003 (33 µH), including three figures. |
 | 0.5.8 draft | Added output capacitor function and CALC-012 ideal effective capacitance sizing, including four explanatory figures. |
+| 0.5.9 draft | Added real capacitor series RLC model, CALC-013 ESR and CALC-014 ESL sizing, combined ripple waveforms and five explanatory figures. |
