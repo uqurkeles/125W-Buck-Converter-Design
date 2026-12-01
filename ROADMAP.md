@@ -11,7 +11,7 @@
 - [ ] 1.5 Output inductor sizing and CCM boundary
   - [x] 1.5.1 Ripple ratio definition
   - [x] 1.5.2 Candidate inductance comparison (CALC-008)
-  - [ ] Light-load ripple and CCM boundary
+  - [x] 1.5.3 Light-load ripple and CCM boundary (CALC-009)
   - [ ] RMS current, tolerance and design decision
 - [ ] 1.6 Output capacitor sizing, ESR and ESL
 - [ ] 1.7 Semiconductor selection and electrical stresses
@@ -61,4 +61,4 @@
 - [ ] Requirements verification
 - [ ] Final report
 
-Current task: 1.5.3 Light-load ripple and CCM boundary. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.
+Current task: 1.5.4 RMS current, tolerance and initial inductance decision. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.

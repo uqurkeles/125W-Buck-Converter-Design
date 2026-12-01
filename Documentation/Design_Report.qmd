@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.2 draft"
+subtitle: "Engineering Design Report | v0.5.3 draft"
 lang: en
 format:
   typst:
@@ -782,9 +782,141 @@ Increasing the allowable ripple reduces the required inductance. However, it inc
 
 The candidate values are electrical inductance requirements at one nominal operating point. No ripple ratio or inductance has been finalized. The next step is to evaluate the same candidates at light load and determine the CCM boundary, before comparing RMS currents and inductance tolerance.
 
+### CALC-009: Light-load operation and CCM boundary
+
+Study references: Erickson and Maksimović, Chapter 5 (discontinuous conduction mode), and the corresponding Converter Circuits lessons.
+
+The next question is whether all three candidate inductances can maintain continuous conduction over the specified 50–125 W load range.
+
+In ideal CCM, the average inductor current depends on load power, whereas its peak-to-peak ripple does not explicitly depend on the load:
+
+$$
+I_L=I_o=\frac{P_o}{V_o},
+\qquad
+\Delta i_{L,pp}=\frac{V_o(1-D)}{Lf_{sw}}.
+$$
+
+For fixed input and output voltages, inductance and switching frequency, reducing the load reduces the DC component of current. The triangular AC component retains the same peak-to-peak amplitude as long as CCM is maintained. The waveform shifts downward until its minimum reaches zero.
+
+![Inductor current for L = 23.956 µH at 125 W, 50 W and the 12.5 W boundary, with 36 V input, 14 V output and 200 kHz switching frequency. The peak-to-peak ripple is 1.786 A in every case. Dashed lines mark the corresponding average currents.](Figures/inductor-light-load-waveforms.svg){#fig-inductor-light-load width=95%}
+
+In continuous conduction mode (CCM), the inductor current remains positive throughout the cycle. At boundary conduction (BCM), it just reaches zero at the end of the cycle. In discontinuous conduction mode (DCM), the freewheeling diode stops conducting before the next ON interval begins, creating a third switching state in which both the high-side switch and the diode are OFF. The inductor current remains zero during that interval. The ideal CCM conversion ratio, $V_o=DV_g$, no longer generally applies in DCM; the conversion ratio depends on load and inductance as well.
+
+![Illustrative current waveforms for continuous, boundary and discontinuous conduction. The DCM zero-current interval is highlighted. These are conceptual waveforms rather than results at a common fixed duty cycle.](Figures/ccm-bcm-dcm.svg){#fig-conduction-modes width=88%}
+
+#### Minimum-load current
+
+The minimum nominal output current is
+
+$$
+I_{o,min}=\frac{50}{14}=3.57143\ \mathrm{A}.
+$$
+
+For the 23.956 µH candidate at 36 V input, the peak-to-peak ripple is unchanged from the full-load value of 1.78571 A. The minimum instantaneous inductor current is
+
+$$
+I_{L,min}=I_o-\frac{\Delta i_{L,pp}}{2}
+$$
+
+$$
+I_{L,min}=3.57143-\frac{1.78571}{2}
+=2.67857\ \mathrm{A}.
+$$
+
+The light-load ripple ratio is
+
+$$
+r_L=\frac{1.78571}{3.57143}=0.50.
+$$
+
+The full-load ripple target of 20% has become 50% at minimum load. The absolute ripple has not changed; the average current used as the denominator has decreased.
+
+| Parameter (50 W, 36 V) | 47.91 µH | 23.96 µH | 11.98 µH |
+|---|---:|---:|---:|
+| Peak-to-peak ripple (A) | 0.893 | 1.786 | 3.571 |
+| Ripple ratio | 25% | 50% | 100% |
+| Minimum current (A) | 3.125 | 2.679 | 1.786 |
+| Maximum current (A) | 4.018 | 4.464 | 5.357 |
+| Conduction mode | CCM | CCM | CCM |
+
+All three candidates remain in CCM at this nominal minimum-load operating point. A 100% peak-to-peak ripple ratio does not imply DCM: the boundary is reached when the peak-to-peak ripple equals twice the average current.
+
+#### Critical inductance
+
+At the CCM boundary, the minimum instantaneous inductor current is zero:
+
+$$
+I_{L,min}=I_o-\frac{\Delta i_{L,pp}}{2}=0.
+$$
+
+Rearranging,
+
+$$
+2I_o=\Delta i_{L,pp}
+=\frac{V_o(1-D)}{L_{crit}f_{sw}}.
+$$
+
+Solving for the critical inductance gives
+
+$$
+\boxed{L_{crit}=\frac{V_o(1-D)}{2f_{sw}I_o}}.
+$$
+
+Substituting $I_o=V_o/R$ yields the equivalent expression
+
+$$
+\boxed{L_{crit}=\frac{R(1-D)}{2f_{sw}}}.
+$$
+
+A higher load resistance means a lower average current and thus a larger inductance requirement to stay in CCM. At a fixed regulated output voltage, a higher input voltage reduces duty cycle and increases the current ripple. The most demanding nominal CCM point within the specified normal range is therefore 36 V input and 50 W output, corresponding to $R=3.92\ \Omega$.
+
+$$
+L_{crit}=
+\frac{3.92(1-14/36)}{2\times200\times10^3}
+$$
+
+$$
+\boxed{L_{crit}=5.989\ \mu\mathrm{H}}.
+$$
+
+This is a theoretical boundary, not the selected inductance. Strict CCM requires effective inductance greater than this value at the stated operating point. A practical design must also account for output voltage variation, frequency tolerance, inductance variation with manufacturing, temperature and DC bias, and nonideal voltage drops. The 44 V survival transient is outside this normal operating check.
+
+#### Critical output power
+
+For a fixed inductance, the boundary can also be expressed in terms of load power:
+
+$$
+I_{o,crit}=\frac{\Delta i_{L,pp}}{2},
+\qquad
+P_{o,crit}=V_oI_{o,crit}.
+$$
+
+Substituting the ripple expression,
+
+$$
+\boxed{P_{o,crit}=\frac{V_o^2(1-D)}{2Lf_{sw}}}.
+$$
+
+For the 23.956 µH candidate at 36 V input,
+
+$$
+P_{o,crit}=14\times\frac{1.78571}{2}
+=12.5\ \mathrm{W}.
+$$
+
+| Inductance (µH) | Boundary output power at 36 V (W) |
+|---:|---:|
+| 47.91 | 6.25 |
+| 23.96 | 12.50 |
+| 11.98 | 25.00 |
+
+![Conduction-mode regions at 36 V input, 14 V regulated output and 200 kHz. The shaded background marks the required 50–125 W operating range, which lies entirely within CCM for all three nominal candidates.](Figures/inductor-conduction-regions.svg){#fig-inductor-conduction-regions width=95%}
+
+The CCM requirement alone does not eliminate any candidate. I will compare RMS current, loss implications, effective inductance tolerance and transient response before making the initial inductance selection.
+
 ## Remaining power stage design
 
-The light-load CCM check, inductor RMS current and tolerance analysis, capacitor sizing, semiconductor selection, input filter and switching simulation are pending.
+Inductor RMS current and tolerance analysis, capacitor sizing, semiconductor selection, input filter and switching simulation are pending.
 
 # Magnetics and thermal design
 
@@ -829,3 +961,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5 draft | Restored default Quarto typography; completed preliminary frequency comparison (CALC-005 through CALC-007), with 200 kHz as the provisional working frequency (DD-002). |
 | 0.5.1 draft | Restored valid display math throughout Section 1.4 and expanded physical explanations, waveforms, gate-drive diagram and loss comparison plots to match the learning discussion. |
 | 0.5.2 draft | Added the inductor ripple ratio definition and candidate inductance comparison (CALC-008), with current waveforms and inductance-versus-ripple plot. |
+| 0.5.3 draft | Added CALC-009: light-load ripple, CCM boundary, critical inductance and critical output power, with three explanatory figures. |
