@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.14 draft"
+subtitle: "Engineering Design Report | v0.5.15 draft"
 lang: en
 format:
   typst:
@@ -2195,6 +2195,10 @@ $$
 \Delta V_{\mathrm{available}}=2.8-0.42=2.38\ \mathrm V.
 $$
 
+The 2.38 V allowance does not change the original requirement. If the output starts at 14 V, the downward excursion allowed before reaching 11.2 V is 2.8 V. If it starts at the lowest permitted static voltage, 13.58 V, the available downward excursion is instead 13.58 - 11.2 = 2.38 V. Likewise, starting at 14.42 V before a load decrease leaves 16.8 - 14.42 = 2.38 V of upward excursion. The worst starting voltage therefore determines the preliminary transient budget.
+
+![Static and transient voltage limits, showing the 2.8 V nominal downward margin and the 2.38 V margin from the adverse static starting voltage.](Figures/transient-voltage-margin.svg){#fig-transient-voltage-margin width=88%}
+
 The approximate magnitude of the ESR step, neglecting ESL and treating the current step as the nominal current difference, is
 
 $$
@@ -2240,11 +2244,71 @@ For 68 µF effective capacitance, the model gives about 1.484 V droop and 1.285 
 
 The actual load is resistive, so its current changes with output voltage during a transient. The present model holds the load current at its nominal endpoint, holds the initial average inductor current during the effective delay, neglects switching-phase variation, and assumes a linear current ramp at the nominal maximum available voltage. It is a preliminary sensitivity calculation, not a rigorous upper or lower bound on actual closed-loop excursion. The 10 µs delay and 2 V capacitive allocation are illustrative. Nonideal device voltage drops, maximum effective inductance, actual controller duty limits and recovery dynamics, ESR, ESL, and large-signal capacitance variation require subsequent verification. The full resistive load steps must be simulated in both directions over the input and tolerance range.
 
-The next task is parallel capacitor-bank impedance and current sharing, followed by provisional component selection. Final capacitance and closed-loop transient verification remain open.
+#### Meaning of the assumed controller delay
 
-### Parallel capacitor bank and provisional component selection
+The 10 µs effective delay is an illustrative charge-deficit model parameter, not a calculated circuit propagation delay, measured response time, or specified controller bandwidth. At the working switching frequency,
 
-Study references: Erickson and Maksimović, Chapters 2, 3 and 7; Panasonic SVPT series technical data; Murata SimSurfing. The frequency-domain analysis also provides a foundation for PCB power integrity.
+$$
+T_s=\frac{1}{200000}=5\ \mu\mathrm s,
+\qquad \frac{t_d}{T_s}=\frac{10}{5}=2.
+$$
+
+The assumed delay corresponds to two switching periods numerically. It does not mean that an analog controller necessarily waits two periods before reacting.
+
+![Planned independent analog feedback structure: reference and feedback comparison, compensator, PWM comparator with oscillator ramp, gate driver, and buck power stage.](Figures/analog-feedback-timing.svg){#fig-analog-feedback-timing width=95%}
+
+The load step changes output voltage, the feedback divider and error amplifier respond, the compensator changes the PWM control voltage, and the comparator modifies the gate pulses. Actual response depends on compensation, amplifier bandwidth and slew rate, switching phase and PWM timing, comparator and driver propagation delays, duty limits and the power-stage dynamics. Unlike a sampled digital controller, the planned analog error signal can change continuously, although gate switching is governed by the PWM timing.
+
+The switching frequency determines the switching period. The loop crossover frequency is where the magnitude of loop gain reaches unity (0 dB); closed-loop bandwidth is normally defined by the closed-loop magnitude response relative to its low-frequency value. They need not be equal. As a teaching example only, a first-order closed-loop system with bandwidth $f_{BW}$ has the time constant and normalized step response
+
+$$
+\tau=\frac{1}{2\pi f_{BW}},\qquad
+y(t)=1-e^{-t/\tau}.
+$$
+
+The response reaches 63.2% at one time constant and approximately 95% after three time constants.
+
+| Example bandwidth (kHz) | Time constant (µs) | Time to 95% (µs) |
+|---:|---:|---:|
+| 5 | 31.83 | 95.36 |
+| 10 | 15.92 | 47.68 |
+| 20 | 7.96 | 23.84 |
+
+![First-order illustrative step responses for three bandwidths. These are not predictions of the buck load-step response.](Figures/control-bandwidth-example.svg){#fig-control-bandwidth-example width=94%}
+
+The actual buck has LC dynamics and compensation, not necessarily a first-order response. A time constant is not a pure delay. In particular, an assumed 10 µs delay does not establish a 100 kHz crossover or a 15.9 kHz bandwidth. The response to a load disturbance also depends on closed-loop output impedance. Actual delay and transient performance will be evaluated through the averaged and switching models after compensator design.
+
+A second independent limitation is the available average inductor voltage. If the controller raises duty to a constant $D_{\max}$ during the initial recovery, with approximately constant input and output voltages,
+
+$$
+\overline v_L=D_{\max}V_g-V_o,\qquad
+\frac{d\overline i_L}{dt}\approx\frac{D_{\max}V_g-V_o}{L}.
+$$
+
+For example, with an illustrative 85% duty limit, 24 V input and nominal 14 V output,
+
+$$
+\overline v_L=0.85(24)-14=6.4\ \mathrm V
+$$
+
+$$
+t_r\approx\frac{33\times10^{-6}(5.35714)}{6.4}
+=27.62\ \mu\mathrm s.
+$$
+
+| Duty cycle | Average inductor voltage (V) | Estimated rise time (µs) |
+|---:|---:|---:|
+| 58.33% (nominal equilibrium) | 0 | No net current rise |
+| 85% (illustrative) | 6.4 | 27.62 |
+| 100% (idealized) | 10 | 17.68 |
+
+The actual maximum duty ratio is not selected. A bootstrap driver, device voltage drops and changing output voltage alter these estimates. Even with no modeled initial delay, the inductor requires finite time to reach the new current. The 10 µs delay and current-ramp time are distinct model quantities. The earlier 50.46 µF result remains a conditional illustration, not a final specification.
+
+The next task is parallel capacitor-bank impedance and current sharing. Actual part selection is deferred to the dedicated component-selection stage. Final capacitance and closed-loop transient verification remain open.
+
+### Parallel capacitor bank analysis
+
+Study references: Erickson and Maksimović, Chapters 2, 3 and 7. The frequency-domain analysis also provides a foundation for PCB power integrity.
 
 The earlier calculations established a 22.675 µF effective capacitance target for steady-state ripple, a 23.21 mΩ ESR allocation, a 7.33 nH ESL allocation, and a 0.65 A RMS screening target. The illustrative load-transient calculation required 50.46 µF effective capacitance with a 10 µs assumed control delay and a 2 V capacitive excursion budget. These are provisional design inputs, not verified limits on the closed-loop behavior.
 
@@ -2315,122 +2379,82 @@ $$
 
 Current sharing depends on complex admittance, not just on nominal capacitance. A 100 µF polymer capacitor and a 10 µF ceramic capacitor do not necessarily share ripple current in a 10:1 ratio at every frequency. Branches with different self-resonant frequencies can produce an antiresonance, where inductive and capacitive susceptances cancel and the parallel impedance increases. Real ESR can damp this peak. Adding different capacitor values without checking impedance is not necessarily beneficial.
 
-![Illustrative antiresonance of two dissimilar low-loss RLC branches and their parallel combination. Values are chosen to demonstrate the phenomenon, not to model the selected polymer capacitors.](Figures/capacitor-antiresonance.svg){#fig-cap-antiresonance width=94%}
+![Illustrative antiresonance of two dissimilar low-loss RLC branches and their parallel combination. Values are chosen to demonstrate the phenomenon, not to model actual components.](Figures/capacitor-antiresonance.svg){#fig-cap-antiresonance width=94%}
 
-#### Manufacturer-based candidate comparison
+#### CALC-020: Generic parallel-bank calculation
 
-I screened three Panasonic conductive-polymer aluminum capacitors and one Murata X7R MLCC using the manufacturer product pages and SVPT series catalog.
+For illustration only, consider two identical hypothetical branches, each with 47 µF effective capacitance, 20 mΩ ESR and 4 nH ESL. These values are not nominal part ratings, verified device data, or a design selection.
 
-| Part number | Nominal C (µF) | Rated voltage (V) | ESR (mΩ) | Rated ripple current (A RMS) |
-|---|---:|---:|---:|---:|
-| 25SVPT100M | 100 | 25 | 24 | 3.2 |
-| 25SVPT180M | 180 | 25 | 16 | 4.65 |
-| 35SVPT120M | 120 | 35 | 18 | 4.4 |
-| GRM32ER71E226KE15L | 22 | 25 | Characteristic data required | Separate check required |
+![Two identical hypothetical capacitor branches. The shown capacitance is the effective value, not a nominal part specification.](Figures/parallel-capacitor-example.svg){#fig-parallel-capacitor-example width=88%}
 
-The SVPT catalog specifies the maximum ESR at 20 °C over 100–300 kHz and the rated ripple current at 100 kHz and 105 °C. Its ripple-current frequency correction factor is 1 from 100 kHz to below 500 kHz. These conditions are relevant to the 200 kHz working frequency but do not establish ESR across the complete temperature and lifetime envelope. Higher ripple harmonics also require separate consideration.
-
-The polymer parts have ±20% initial capacitance tolerance. The Murata 22 µF candidate is an X7R, 1210-size, ±10% nominal-tolerance part. Its effective capacitance at operating bias, ESR and ESL have not yet been extracted from SimSurfing. I do not count it toward the guaranteed capacitance.
-
-| Configuration | Nominal capacitance (µF) | Initial tolerance minimum (µF) | Reference ESR model (mΩ) |
-|---|---:|---:|---:|
-| 1 × 25SVPT100M | 100 | 80 | 24 |
-| 1 × 25SVPT180M | 180 | 144 | 16 |
-| 1 × 35SVPT120M | 120 | 96 | 18 |
-| 2 × 25SVPT100M | 200 | 160 | 12 |
-
-The initial minimum values do not include temperature or aging changes. The single 100 µF candidate slightly exceeds the provisional 23.21 mΩ ESR allocation; this does not necessarily imply failure of the total ripple requirement. The 180 µF single-part option and the 35 V option remain viable alternatives. No procurement or physical verification has been performed.
-
-#### CALC-020: Preliminary two-capacitor bank
-
-![Two polarized 100 µF polymer capacitors connected in parallel at the output. Both positive terminals connect to the 14 V rail.](Figures/output-polymer-bank.svg){#fig-output-polymer-bank width=88%}
-
-For two 25SVPT100M capacitors, the initial nominal and tolerance-minimum capacitances are
+With equal branch impedances and negligible common parasitics,
 
 $$
-C_{\mathrm{nom}}=2(100)=200\ \mu\mathrm F,
-\qquad C_{\mathrm{min,initial}}=2(100)(0.8)=160\ \mu\mathrm F.
+C_{\mathrm{eff,bank}}=2(47)=94\ \mu\mathrm F,
+\quad R_{\mathrm{ESR,bank}}=10\ \mathrm{m}\Omega,
+\quad L_{\mathrm{ESL,bank}}=2\ \mathrm{nH}.
 $$
 
-For identical ESR and symmetric current sharing, the reference ESR model is
-
-$$
-R_{\mathrm{ESR,bank}}=\frac{24}{2}=12\ \mathrm{m}\Omega.
-$$
-
-At the worst normal inductor ripple of 1.72328 A pp and minimum frequency of 190 kHz,
+Using 1.72328 A pp, 190 kHz, 36 V input and 26.4 µH effective output inductance,
 
 $$
 \Delta v_{C,pp}=
-\frac{1.72328}{8(190000)(160\times10^{-6})}
-=7.09\ \mathrm{mV}
+\frac{1.72328}{8(190000)(94\times10^{-6})}
+=12.06\ \mathrm{mV}
 $$
 
 $$
-\Delta v_{ESR,pp}=1.72328(0.012)=20.68\ \mathrm{mV}.
+\Delta v_{ESR,pp}=1.72328(0.010)=17.23\ \mathrm{mV}
 $$
 
-If the modeled effective ESL satisfies the previously allocated 10 mV ripple budget, the conservative sum becomes
-
 $$
-\Delta v_{o,pp}\lesssim7.09+20.68+10=37.77\ \mathrm{mV}.
-$$
-
-This is a conditional model-based estimate using initial minimum capacitance, reference ESR and an assumed ESL budget. The actual effective ESL and temperature/end-of-life behavior are not verified. Switching-edge ringing is not included.
-
-With identical branches, the maximum normal steady-state capacitor-bank current of 0.49747 A RMS divides equally:
-
-$$
-I_{C1,rms}=I_{C2,rms}\approx\frac{0.49747}{2}
-=0.24874\ \mathrm A.
+\Delta v_{ESL,pp}=\frac{2\times10^{-9}(36)}{26.4\times10^{-6}}
+=2.73\ \mathrm{mV}.
 $$
 
-The constant-ESR estimate gives
+The sum of the component peak-to-peak values is an approximate conservative bound of 32.02 mV for this model. Equal current sharing gives
 
 $$
-P_{ESR,each}=(0.24874)^2(0.024)
-\approx1.485\ \mathrm{mW},
-\qquad
-P_{ESR,bank}\approx2.970\ \mathrm{mW}.
+I_{C,each,rms}=\frac{0.49747}{2}=0.24874\ \mathrm A
 $$
 
-For the illustrative 10 µs effective controller delay and 17.68 µs nominal rise time from CALC-019, the removed charge is 100.925 µC. At 160 µF,
-
 $$
-|\Delta V_C|\approx\frac{100.925\ \mu\mathrm C}{160\ \mu\mathrm F}
-=0.631\ \mathrm V.
+P_{ESR,bank}=2(0.24874)^2(0.020)=2.475\ \mathrm{mW}.
 $$
 
-The initial ESR step in the same simplified model is approximately 5.35714 A multiplied by 12 mΩ, or 64.3 mV. The capacitive excursion is below the illustrative 2 V budget, but this is not a closed-loop validation.
+Using the illustrative 100.925 µC charge deficit from CALC-019,
 
-#### DD-004: Provisional output capacitor selection
+$$
+|\Delta V_C|\approx\frac{100.925}{94}=1.074\ \mathrm V.
+$$
 
-I select two Panasonic 25SVPT100M capacitors as the working bulk output bank for initial simulations and schematic planning. This gives lower modeled ESR than a single 180 µF part and two shorter E7 packages, at the expense of greater PCB footprint and part count. A single 25SVPT180M or 35SVPT120M remains an alternative. Optional 22 µF Murata MLCC footprints may be reserved, initially unpopulated, pending high-frequency impedance and ringing assessment.
+These results demonstrate the calculation method. No number of parts, technology, nominal capacitance, ESR, ESL or voltage rating has been selected.
 
-| Parameter | Working value or status |
+#### Electrical requirements and open design parameters
+
+| Quantity | Preliminary analytical value |
 |---|---|
-| Bulk capacitor | 2 × Panasonic 25SVPT100M |
-| Nominal bank capacitance | 200 µF |
-| Initial tolerance minimum | 160 µF |
-| Reference equivalent ESR | 12 mΩ |
-| Rated voltage per part | 25 V |
-| Effective ESL | Not verified |
-| Model-based ripple sum | 37.77 mV pp, conditional |
-| Model-based capacitive load-step excursion | 0.631 V, illustrative |
+| Minimum effective capacitance for the capacitive ripple allocation | 22.675 µF |
+| Illustrative transient capacitance at 10 µs delay and 2 V budget | 50.46 µF |
+| Effective capacitance candidates for sensitivity analysis | 68–100 µF (illustrative, not selected) |
+| Effective ESR allocation | At most 23.21 mΩ |
+| Effective ESL allocation | At most 7.33 nH |
+| Maximum normal calculated bank RMS current | 0.49747 A |
+| Provisional bank current screening target | At least 0.65 A RMS |
+| Maximum normal and transient output voltage | 14.42 V and 16.8 V |
+| Actual capacitor part numbers and bank configuration | Deferred |
 
-The 25 V rating exceeds the specified 16.8 V transient limit, but manufacturer application and surge guidance must still be respected. The selected bulk capacitance is larger than the earlier illustrative 68–100 µF effective candidates. It increases stored energy and startup charge demand and lowers the LC natural frequency. Ignoring damping,
+The capacitor also changes the undamped LC natural frequency,
 
 $$
-f_{LC}=\frac{1}{2\pi\sqrt{LC}}
-=\frac{1}{2\pi\sqrt{33\times10^{-6}(200\times10^{-6})}}
-\approx1.959\ \mathrm{kHz}.
+f_{LC}=\frac{1}{2\pi\sqrt{LC}}.
 $$
 
-This frequency is not the closed-loop bandwidth. The control model and startup circuit must be designed for the actual capacitor range. More capacitance is not automatically better. Final selection requires manufacturer models, temperature and lifetime bounds, layout parasitics, impedance and transient simulations, and practical availability and cost review.
+This is not the closed-loop bandwidth. Increasing capacitance lowers this frequency and increases startup charge. The nominal capacitance and tolerance range will be established after the analytical requirements have been developed, followed by the dedicated component-selection stage. Component selection previously recorded in DD-004 has been withdrawn. CALC-020 now retains only the generic method. No real component or bank has been selected.
 
 {{< pagebreak >}}
 
-## Semiconductor selection and electrical stresses
+## Semiconductor electrical stresses
 
 Study references: Erickson and Maksimović, Chapters 3 and 4 (steady-state losses and switch realization); Converter Circuits, switch realization.
 
@@ -2442,7 +2466,7 @@ Study references: Erickson and Maksimović, Chapters 3 and 4 (steady-state losse
 | Nominal load range | 50–125 W |
 | Switching frequency | 200 kHz |
 | Nominal output inductance | 33 µH |
-| Nominal output capacitance | 200 µF |
+| Output capacitance | Not selected; effective C remains a design variable |
 | Topology | Asynchronous buck |
 
 The semiconductor electrical stresses must be established before selecting individual parts. This analysis assumes ideal CCM, triangular inductor ripple and small output voltage ripple.
@@ -2652,7 +2676,7 @@ MOSFET turn-on current can exceed the ideal peak due to diode reverse recovery a
 
 ## Remaining power stage design
 
-Final capacitor-bank verification, closed-loop transient verification, semiconductor voltage stress, loss analysis and selection, input filter and switching simulation are pending.
+Final capacitor sizing and closed-loop transient verification, semiconductor voltage stress and loss calculations, input filter and switching simulation are pending. All real component selection is deferred to a dedicated later stage.
 
 # Magnetics and thermal design
 
@@ -2690,8 +2714,6 @@ No current-design simulation or hardware measurement has been completed in this 
 - TDK, [EIA ceramic capacitor temperature characteristic codes](https://product.tdk.com/en/contact/faq/capacitors-0051.html).
 - Panasonic, [Conductive polymer capacitor DC bias characteristics](https://industrial.panasonic.com/ww/faq/faq0006), and [Basic Knowledge of Capacitors](https://industrial.panasonic.com/ww/ds/ss/technical/b3).
 
-- Panasonic Industry, [25SVPT100M](https://industrial.panasonic.com/ww/products/pt/os-con/models/25SVPT100M), [25SVPT180M](https://industrial.panasonic.com/ww/products/pt/os-con/models/25SVPT180M), [35SVPT120M](https://industrial.panasonic.com/ww/products/pt/os-con/models/35SVPT120M), and [SVPT series catalog](https://industrial.panasonic.com/cdbs/www-data/pdf/AAB8000/AAB8000C268.pdf), characteristics table and frequency correction factors.
-- Murata, [GRM32ER71E226KE15L SimSurfing](https://ds.murata.com/simsurfing/mlcc.html?oripartnumbers=%5B%22GRM32ER71E226KE15L%22%5D&partnumbers=%5B%22GRM32ER71E226KE15%22%5D).
 
 # Revision history
 
@@ -2719,3 +2741,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.12 draft | Added CALC-018 and CALC-019, load-step charge balance, slew time and capacitance sensitivity, with five figures. |
 | 0.5.13 draft | Added CALC-020 parallel-bank impedance and preliminary component sizing, DD-004, real part references and four technical figures. |
 | 0.5.14 draft | Added CALC-021 semiconductor current waveforms, average, RMS and peak current derivations, operating corners and five figures. |
+| 0.5.15 draft | Clarified static-to-transient voltage margin and controller-delay assumptions. Withdrew DD-004 and actual capacitor selection; retained generic CALC-020 and deferred part selection to the dedicated stage. |

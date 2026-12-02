@@ -4,7 +4,7 @@
 
 I study the Colorado Boulder Power Electronics courses and Erickson's Fundamentals of Power Electronics alongside this project. I solve the relevant problems and apply the same methods to the converter. Previous calculations are useful references, not final decisions.
 
-For each step, record the physical reasoning, equations, numerical calculations, alternatives, decision and verification method. Keep requirements, assumptions and derived values separate. Calculate component stresses when selecting actual components. No integrated buck or PWM controller is planned; a separate gate driver is allowed. Design the inductors instead of selecting ready-wound parts.
+For each step, record the physical reasoning, equations, numerical calculations, alternatives, decision and verification method. Keep requirements, assumptions and derived values separate. Calculate electrical stresses, losses and numerical component requirements first. Defer actual manufacturer part numbers, candidate datasheet comparisons, bank configurations and BOM decisions to the dedicated component-selection stage. Use generic illustrative electrical models until then. Keep calculated electrical targets separate from part selection. No integrated buck or PWM controller is planned; a separate gate driver is allowed. Design the inductors instead of selecting ready-wound parts.
 
 ## Documentation
 

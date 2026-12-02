@@ -21,11 +21,11 @@
   - [x] 1.6.4 Capacitor RMS ripple current and ESR loss (CALC-015–016)
   - [x] 1.6.5 Effective capacitance derating (CALC-017)
   - [x] 1.6.6 Preliminary load-transient sizing (CALC-018–019; closed-loop verification pending)
-  - [x] 1.6.7 Parallel capacitor bank and provisional selection (CALC-020, DD-004)
-- [ ] 1.7 Semiconductor selection and electrical stresses
+  - [x] 1.6.7 Parallel capacitor bank calculations (CALC-020; no part selection)
+- [ ] 1.7 Semiconductor electrical stresses and loss requirements
   - [x] 1.7.1–1.7.5 Current waveforms, average, RMS and peak stresses (CALC-021)
   - [ ] Blocking voltage stress and voltage rating
-  - [ ] Conduction and switching losses, gate drive, diode behavior and component selection
+  - [ ] Conduction and switching losses, gate-drive requirements and diode behavior
 - [ ] 1.8 Input filter design and damping
 - [ ] 1.9 Switching simulation
 
@@ -56,7 +56,7 @@
 - [ ] Complete circuit simulation
 
 ## Phase 5: PCB
-- [ ] Final component selection and BOM
+- [ ] Dedicated actual component selection and BOM (including capacitors, MOSFET, diode and other parts)
 - [ ] Altium schematic
 - [ ] Stackup and layout
 - [ ] EMI and thermal review
@@ -72,4 +72,4 @@
 - [ ] Requirements verification
 - [ ] Final report
 
-Current task: 1.7.6 Semiconductor blocking voltage stresses. CALC-021 normal ideal peak 10.058 A; MOSFET maximum RMS 7.133 A, diode maximum RMS 7.131 A. Working output bank: 2 × Panasonic 25SVPT100M, 200 µF nominal, 160 µF initial tolerance minimum, 12 mΩ reference ESR; final temperature, lifetime, ESL and closed-loop transient verification pending. Preliminary capacitor bank RMS screening target: 0.65 A at applicable frequency and temperature. Provisional ripple allocation: 50 mV capacitive, 40 mV ESR, 10 mV ESL. Working output inductance: 33 µH nominal, 26.4 µH minimum effective under provisional assumptions. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.
+Current task: 1.7.6 Semiconductor blocking voltage stresses. CALC-021 normal ideal peak 10.058 A; MOSFET maximum RMS 7.133 A, diode maximum RMS 7.131 A. Output capacitor bank is not selected. Effective capacitance and ESR/ESL remain analytical design variables; actual parts deferred to Phase 5. Preliminary capacitor bank RMS screening target: 0.65 A at applicable frequency and temperature. Provisional ripple allocation: 50 mV capacitive, 40 mV ESR, 10 mV ESL. Working output inductance: 33 µH nominal, 26.4 µH minimum effective under provisional assumptions. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.
