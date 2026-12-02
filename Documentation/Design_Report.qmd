@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.21 draft"
+subtitle: "Engineering Design Report | v0.5.22 draft"
 lang: en
 format:
   typst:
@@ -3780,6 +3780,134 @@ The example 0.45 V / 20 mΩ model gives 3.498 W at the conservative sizing corne
 
 The 3 W allocation and forward characteristic are illustrative, not final requirements. No diode technology or part has been selected. Reverse recovery, junction capacitance and leakage losses are not included. The next step addresses diode switching-related losses.
 
+### Diode reverse recovery and junction capacitance
+
+Study references: Erickson and Maksimović, Chapter 4; Converter Circuits; Texas Instruments, SSZTC00. The following models establish preliminary commutation-loss requirements, not a component selection.
+
+#### Reverse recovery
+
+When the MOSFET turns on, the freewheeling diode changes from forward conduction to reverse blocking. Stored minority carriers in a PN junction must be removed or recombine, producing a transient reverse current. Conventional Schottky diodes largely avoid minority-carrier storage, but junction-capacitance current remains.
+
+![Illustrative reverse recovery current and integrated reverse charge. Actual recovery waveforms and timing definitions depend on the device and measurement conditions.](Figures/diode-reverse-recovery.svg){#fig-diode-recovery width=90%}
+
+#### CALC-035: Recovery charge, current and loss
+
+The reverse-current integral gives recovered charge:
+
+$$
+Q_{rr}=\int_0^{t_{rr}}|i_D(t)|dt.
+$$
+
+Approximating the reverse-current pulse as triangular gives
+
+$$
+\boxed{Q_{rr}\approx\frac12 I_{RR}t_{rr}}.
+$$
+
+For a hypothetical 20 nC recovered charge and 20 ns duration, the peak reverse-current magnitude is 2 A. Neglecting other capacitive currents, Kirchhoff's current law gives
+
+$$
+i_Q=i_L-i_D=i_L+|i_{rr}|
+$$
+
+during the reverse recovery interval.
+
+![Reverse diode current and the corresponding additional MOSFET turn-on current. The inductor current is approximately constant during commutation.](Figures/diode-recovery-mosfet-current.svg){#fig-recovery-mosfet-current width=90%}
+
+At nominal 36 V input and 125 W output, the ideal valley current is
+
+$$
+I_{L,min}=8.92857-\frac{1.29630}{2}
+=8.28042\ \mathrm A.
+$$
+
+With the illustrative 2 A recovery peak,
+
+$$
+I_{Q,turn-on,pk}\approx8.28042+2=10.28042\ \mathrm A.
+$$
+
+This is an example, not a maximum actual switching current. The recovery waveform, capacitive currents and parasitics require subsequent verification.
+
+A common first-order estimate of extra commutation energy per cycle is $E_{rr}\approx V_gQ_{rr}$. Thus,
+
+$$
+\boxed{P_{rr}\approx V_gQ_{rr}f_{sw}}.
+$$
+
+At 36 V, 20 nC and 200 kHz, this gives 0.144 W. The estimate refers to additional system loss; the MOSFET and diode do not necessarily dissipate equal portions. Actual partition depends on the commutation waveform.
+
+| Recovery charge (nC) | 24 V / 200 kHz (mW) | 36 V / 200 kHz (mW) |
+|---:|---:|---:|
+| 10 | 48 | 72 |
+| 20 | 96 | 144 |
+| 50 | 240 | 360 |
+| 100 | 480 | 720 |
+
+#### CALC-036: Junction capacitance
+
+Reverse-biased junction capacitance produces a displacement current as the reverse voltage changes:
+
+$$
+i_{Cj}=C_j(v_R)\frac{dv_R}{dt}
+$$
+
+where current is positive in the charging direction. This mechanism is distinct from removal of stored minority carriers. Using the same nonlinear-capacitance method as CALC-030,
+
+$$
+Q_j(V_R)=\int_0^{V_R} C_j(v)\,dv,\qquad
+E_j(V_R)=\int_0^{V_R}vC_j(v)\,dv.
+$$
+
+For an idealized dissipative charge path from a stiff input rail, ignoring the initial forward voltage and assuming a final reverse voltage equal to the rail, source energy is $V_gQ_j$. The remaining energy after storage is
+
+$$
+\boxed{E_{\mathrm{charge,loss}}\approx V_gQ_j-E_j}.
+$$
+
+For a hypothetical constant 300 pF capacitance charged to 36 V,
+
+$$
+Q_j=C_jV_R=10.8\ \mathrm{nC},
+\qquad E_j=\frac12 C_jV_R^2=0.1944\ \mu\mathrm J.
+$$
+
+The source energy is 0.3888 µJ, leaving 0.1944 µJ dissipated in the simplified charge path.
+
+![Illustrative source energy partition for a constant 300 pF junction capacitance charged to 36 V.](Figures/diode-capacitance-energy.svg){#fig-diode-cap-energy width=88%}
+
+At 200 kHz,
+
+$$
+P_{j,\mathrm{charge}}\approx0.1944\times10^{-6}(200000)
+=38.88\ \mathrm{mW}.
+$$
+
+If the stored energy were also fully dissipated on the subsequent transition, the illustrative total cycle loss would be 77.76 mW. In the actual buck the stored energy can be transferred to the inductor or other circuit elements. The additional discharge loss and its distribution must be evaluated by a consistent energy balance rather than automatically counted as heat.
+
+Measured recovery charge can include capacitive displacement charge. Do not add a junction capacitance loss estimate to a recovery or measured switching-energy term that already includes the same contribution. The examples here treat minority-carrier recovery and capacitive charge separately for teaching; no combined loss figure is asserted for a real diode.
+
+#### CALC-037: Conditional recovery-charge allowance
+
+For sensitivity analysis, allocate 300 mW to the recovery loss estimate. At the maximum normal input of 36 V and provisional maximum frequency of 210 kHz,
+
+$$
+\boxed{Q_{rr,max}=\frac{P_{rr,\mathrm{budget}}}{V_{g,max}f_{sw,max}}}
+=\frac{0.3}{36(210000)}
+=39.6825\ \mathrm{nC}.
+$$
+
+| Illustrative recovery-loss allocation (mW) | Conditional maximum charge (nC) |
+|---:|---:|
+| 100 | 13.23 |
+| 200 | 26.46 |
+| 300 | 39.68 |
+| 500 | 66.14 |
+
+![Estimated recovery power versus charge at 36 V for the nominal and maximum assumed frequency.](Figures/diode-recovery-budget.svg){#fig-diode-recovery-budget width=94%}
+
+Actual recovery charge depends on forward current, commutation slope and junction temperature. The 20 nC, 20 ns, 300 pF and 300 mW values are illustrative. The 39.68 nC result is conditional on the assumed loss model and allocation. Reverse leakage remains to be included in the subsequent loss summary, particularly at elevated temperature. No diode technology or part is selected. The next step is the semiconductor loss summary.
+
 ## Remaining power stage design
 
 Final capacitor sizing and closed-loop transient verification, remaining semiconductor switching and diode loss calculations, voltage-stress verification, input filter and switching simulation are pending. All real component selection is deferred to a dedicated later stage.
@@ -3829,6 +3957,8 @@ No current-design simulation or hardware measurement has been completed in this 
 - Infineon, [FAQ: MOSFET Output Capacitance (Coss)](https://community.infineon.com/t5/Knowledge-Base-Articles/FAQ-MOSFET-Output-Capacitance-Coss/ta-p/374758), effective capacitance and hard-switching energy.
 - [Measurement of Power Dissipation Due to Parasitic Capacitances of Power MOSFETs](https://doi.org/10.1109/ACCESS.2020.3030269), IEEE Access, 2020, capacitive energy accounting.
 
+- Texas Instruments, [Reverse recovery loss, SSZTC00](https://www.ti.com/document-viewer/lit/html/SSZTC00/GUID-550872BE-8307-4DE5-ADD0-200AB8C04558), recovery charge and switching-loss estimate.
+
 # Revision history
 
 | Revision | Notes |
@@ -3862,3 +3992,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.19 draft | Added CALC-028 gate charge and Miller timing, CALC-029 gate supply power, and seven explanatory figures. Component selection deferred. |
 | 0.5.20 draft | Added CALC-030 nonlinear output charge and energy, CALC-031 output capacitance loss, CALC-032 conditional energy budget, and eight explanatory figures. No actual part selection. |
 | 0.5.21 draft | Added CALC-033 diode conduction loss, CALC-034 conditional forward characteristic, and three figures. Kept the discussion focused on electrical sizing. |
+| 0.5.22 draft | Added CALC-035 diode recovery, CALC-036 junction-capacitance energy, CALC-037 conditional charge allowance, and four figures. |
