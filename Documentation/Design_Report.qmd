@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.20 draft"
+subtitle: "Engineering Design Report | v0.5.21 draft"
 lang: en
 format:
   typst:
@@ -3662,6 +3662,124 @@ Additional diode-related commutation losses and other mechanisms must still be c
 
 Measured or simulated terminal voltage-current integrals may already include capacitive and recovery energy. Datasheet turn-on and turn-off energy values depend on the test circuit, measurement windows and device current definition. Do not add an independent Eoss term to an energy measurement that already accounts for it. A single edge's terminal energy can include stored energy rather than heat. Use a consistent full-period energy balance in periodic steady state, including the gate port where needed, or integrate an appropriate internal dissipative model. The next step is the diode forward characteristic and its conduction-loss model.
 
+### Diode conduction losses
+
+Study references: Erickson and Maksimović, Chapters 3 and 4; Converter Circuits. This section establishes a generic conduction-loss model and conditional electrical requirements. Detailed temperature characterization and part selection are deferred.
+
+#### Forward characteristic
+
+The ideal diode has zero forward drop. The constant-drop model assumes a fixed forward voltage. A piecewise-linear model includes the change in forward voltage with current:
+
+$$
+\boxed{v_D(t)=V_{F0}+r_Di_D(t)}.
+$$
+
+Here $V_{F0}$ is the extrapolated voltage intercept and $r_D$ is the slope resistance over the relevant forward-current range. They are fitted model parameters, not universal physical constants or the actual zero-current forward voltage.
+
+![Conceptual ideal, constant-drop, piecewise-linear and nonlinear diode forward characteristics.](Figures/diode-forward-models.svg){#fig-diode-forward-models width=90%}
+
+#### CALC-033: Average conduction loss
+
+During forward conduction, instantaneous dissipation is
+
+$$
+p_D(t)=v_D(t)i_D(t)
+=V_{F0}i_D(t)+r_Di_D^2(t).
+$$
+
+Taking the average over a switching period, including the zero-current blocking interval,
+
+$$
+P_D=\frac{1}{T_s}\int_0^{T_s}
+\left[V_{F0}i_D(t)+r_Di_D^2(t)\right]dt.
+$$
+
+The first integral is proportional to average current and the second to the mean square of current. Therefore,
+
+$$
+\boxed{P_D=V_{F0}I_{D,avg}+r_DI_{D,rms}^2}.
+$$
+
+Using the ideal CCM current results of CALC-021,
+
+$$
+I_{D,avg}=(1-D)I_L,\qquad
+I_{D,rms}^2=(1-D)
+\left(I_L^2+\frac{\Delta i_{L,pp}^2}{12}\right).
+$$
+
+Substitution yields
+
+$$
+\boxed{P_D=(1-D)\left[
+V_{F0}I_L+r_D\left(I_L^2+\frac{\Delta i_{L,pp}^2}{12}\right)
+\right]}.
+$$
+
+For illustration only, set $V_{F0}=0.45$ V and $r_D=20$ mΩ. At nominal 36 V input and 125 W output,
+
+$$
+I_{D,avg}=5.45635\ \mathrm A,\qquad
+I_{D,rms}=6.98591\ \mathrm A.
+$$
+
+$$
+P_D=0.45(5.45635)+0.020(6.98591)^2
+=2.45536+0.97606=3.43142\ \mathrm W.
+$$
+
+| Input (V) | Load (W) | Intercept loss (W) | Resistive loss (W) | Total (W) |
+|---:|---:|---:|---:|---:|
+| 24 | 50 | 0.670 | 0.107 | 0.776 |
+| 24 | 125 | 1.674 | 0.665 | 2.339 |
+| 36 | 50 | 0.982 | 0.158 | 1.140 |
+| 36 | 125 | 2.455 | 0.976 | 3.431 |
+
+![Diode conduction-loss breakdown at the nominal operating corners for the illustrative model.](Figures/diode-conduction-corners.svg){#fig-diode-conduction-corners width=94%}
+
+Unlike the high-side MOSFET, the diode conducts for a longer fraction of the period at higher input voltage. The illustrative full-load loss at 36 V consumes 24.7% of the 13.889 W nominal total loss allowance. This is an important disadvantage of asynchronous rectification. The model uses ideal duty ratio and current waveforms; nonideal operating points will be evaluated later.
+
+#### CALC-034: Conditional forward characteristic requirement
+
+Use the conservative current values from CALC-021 (36 V input, maximum static output voltage and fixed nominal full-load resistance):
+
+$$
+I_{D,avg,max}=5.51275\ \mathrm A,\qquad
+I_{D,rms,max}=7.13063\ \mathrm A.
+$$
+
+An illustrative 3 W forward-conduction allowance gives a constant-drop model limit of
+
+$$
+\boxed{V_{F,max}=\frac{3}{5.51275}=0.54419\ \mathrm V}.
+$$
+
+For the piecewise-linear model, the conditional requirement is
+
+$$
+\boxed{5.51275V_{F0}+50.84594r_D\leq3}
+$$
+
+where resistance is in ohms, voltage in volts and power in watts. At 20 mΩ, the maximum intercept is
+
+$$
+V_{F0,max}=\frac{3-50.84594(0.020)}{5.51275}
+=0.35973\ \mathrm V.
+$$
+
+Alternatively, at a fixed intercept of 0.45 V,
+
+$$
+r_{D,max}=\frac{3-5.51275(0.45)}{50.84594}
+=10.2125\ \mathrm{m}\Omega.
+$$
+
+![Conditional allowable intercept versus differential resistance for the 3 W illustrative budget. The shaded region meets the modeled requirement.](Figures/diode-forward-loss-budget.svg){#fig-diode-forward-loss-budget width=94%}
+
+The example 0.45 V / 20 mΩ model gives 3.498 W at the conservative sizing corner and exceeds the assumed 3 W allowance. The constant-drop limit and piecewise-linear intercept are not interchangeable. Both forward-model parameters must correspond to the operating junction temperature and relevant current range. Forward voltage and slope resistance change with temperature and diode technology. Detailed characterization is deferred to thermal design and component selection.
+
+The 3 W allocation and forward characteristic are illustrative, not final requirements. No diode technology or part has been selected. Reverse recovery, junction capacitance and leakage losses are not included. The next step addresses diode switching-related losses.
+
 ## Remaining power stage design
 
 Final capacitor sizing and closed-loop transient verification, remaining semiconductor switching and diode loss calculations, voltage-stress verification, input filter and switching simulation are pending. All real component selection is deferred to a dedicated later stage.
@@ -3743,3 +3861,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.18 draft | Added CALC-026 switching transition energy and loss, CALC-027 conditional duration budget, and five technical figures. |
 | 0.5.19 draft | Added CALC-028 gate charge and Miller timing, CALC-029 gate supply power, and seven explanatory figures. Component selection deferred. |
 | 0.5.20 draft | Added CALC-030 nonlinear output charge and energy, CALC-031 output capacitance loss, CALC-032 conditional energy budget, and eight explanatory figures. No actual part selection. |
+| 0.5.21 draft | Added CALC-033 diode conduction loss, CALC-034 conditional forward characteristic, and three figures. Kept the discussion focused on electrical sizing. |
