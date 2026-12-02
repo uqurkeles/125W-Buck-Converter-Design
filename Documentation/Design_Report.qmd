@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.22 draft"
+subtitle: "Engineering Design Report | v0.5.23 draft"
 lang: en
 format:
   typst:
@@ -3908,9 +3908,137 @@ $$
 
 Actual recovery charge depends on forward current, commutation slope and junction temperature. The 20 nC, 20 ns, 300 pF and 300 mW values are illustrative. The 39.68 nC result is conditional on the assumed loss model and allocation. Reverse leakage remains to be included in the subsequent loss summary, particularly at elevated temperature. No diode technology or part is selected. The next step is the semiconductor loss summary.
 
+### Total semiconductor losses and electrical requirements
+
+Study references: Erickson and Maksimović, Chapters 3 and 4. This step combines the preceding loss models at consistent nominal operating points. It closes the preliminary semiconductor analysis, not the efficiency verification or actual component selection.
+
+#### Combined loss model
+
+| Loss mechanism | Analytical model |
+|---|---|
+| MOSFET conduction | $I_{Q,rms}^2 R_{DS(on)}$ |
+| MOSFET transition overlap | $\frac12 V_gI_L(t_{on}+t_{off})f_{sw}$ |
+| MOSFET own output capacitance | $E_{oss}f_{sw}$ |
+| Gate charging | $Q_G V_{DRV}f_{sw}$ |
+| Diode forward conduction | $V_{F0}I_{D,avg}+r_DI_{D,rms}^2$ |
+| Minority-carrier recovery | $V_gQ_{rr}f_{sw}$ |
+| Diode capacitive charge path | $(V_gQ_j-E_j)f_{sw}$ |
+| Diode reverse leakage | $DV_RI_R$ |
+
+The diode blocks during the MOSFET ON interval. Assuming a constant reverse leakage current at the blocking voltage and operating temperature, the approximate average leakage loss is
+
+$$
+P_{\mathrm{leak}}\approx DV_RI_R.
+$$
+
+Leakage can become important at elevated temperature. The following calculation uses an illustrative 1 mA, not a measured or guaranteed device characteristic. The combined loss estimate includes gate-drive charging energy and commutation energy; it is not a prediction of dissipation solely in the two semiconductor junctions.
+
+#### CALC-038: Losses at nominal operating points
+
+Reuse the ideal CCM operating currents at 14 V output, 33 µH inductance and 200 kHz. Use equal effective turn-on and turn-off intervals so the ripple terms in the overlap model cancel. The assumptions are hypothetical, and are not a set of specifications from an actual MOSFET and diode.
+
+| Parameter | Illustrative value |
+|---|---:|
+| Working MOSFET on-resistance | 10 mΩ |
+| Combined effective transition time | 40 ns |
+| Total gate charge | 40 nC |
+| Gate drive voltage | 10 V |
+| Diode forward-model intercept | 0.45 V |
+| Diode slope resistance | 20 mΩ |
+| Minority-carrier recovery charge | 20 nC |
+| Constant diode junction capacitance | 300 pF |
+| Reverse leakage | 1 mA |
+| Switching frequency | 200 kHz |
+
+The MOSFET output energy is calculated with the hypothetical nonlinear capacitance of CALC-030 at the nominal input voltage, neglecting the diode forward drop for this consistent nominal comparison. The diode capacitive term includes the charging-path loss only. Any additional discharge loss depends on energy redistribution during commutation. The recovery charge is assumed to exclude displacement charge so that the two terms do not count the same mechanism twice.
+
+| Loss (W) | 24 V / 50 W | 24 V / 125 W | 36 V / 50 W | 36 V / 125 W |
+|---|---:|---:|---:|---:|
+| MOSFET conduction | 0.075 | 0.465 | 0.050 | 0.311 |
+| MOSFET transition | 0.343 | 0.857 | 0.514 | 1.286 |
+| MOSFET output capacitance | 0.022 | 0.022 | 0.043 | 0.043 |
+| Gate charging | 0.080 | 0.080 | 0.080 | 0.080 |
+| Diode conduction | 0.776 | 2.339 | 1.140 | 3.431 |
+| Reverse recovery | 0.096 | 0.096 | 0.144 | 0.144 |
+| Diode capacitive charging | 0.017 | 0.017 | 0.039 | 0.039 |
+| Diode reverse leakage | 0.014 | 0.014 | 0.014 | 0.014 |
+| Total partial loss | 1.423 | 3.891 | 2.024 | 5.348 |
+
+Totals use unrounded values. The earlier conservative current and voltage sizing extrema are intentionally not combined into this nominal efficiency comparison.
+
+![Partial loss distribution at four nominal operating points. The other category combines MOSFET output capacitance, gate charging, recovery, diode capacitive charging and leakage. All bars share the same watt scale.](Figures/semiconductor-total-loss-distribution.svg){#fig-semiconductor-total-loss-distribution width=95%}
+
+At 36 V and 125 W, diode forward conduction accounts for approximately 64.2% of the modeled partial loss; MOSFET transition overlap is the second-largest term. These mechanisms deserve particular attention when comparing actual component alternatives. The ranking is conditional on the illustrative parameters and does not establish the best actual topology.
+
+#### CALC-039: Partial efficiency and remaining loss allowance
+
+The system efficiency relation is
+
+$$
+\eta=\frac{P_o}{P_o+P_{\mathrm{loss}}}.
+$$
+
+Using only the modeled partial losses at 36 V and 125 W,
+
+$$
+\eta_{\mathrm{partial}}=
+\frac{125}{125+5.34764}=95.8974\%.
+$$
+
+This is a hypothetical partial efficiency, not the predicted or measured complete converter efficiency. Magnetics, filter and capacitor losses, PCB resistance, auxiliary conversion and control quiescent consumption, and any additional commutation losses remain open.
+
+The unallocated nominal loss allowance is
+
+$$
+P_{\mathrm{remaining}}=
+P_{\mathrm{loss,max}}-P_{\mathrm{partial}}
+$$
+
+$$
+P_{\mathrm{remaining}}=
+13.88889-5.34764=8.54125\ \mathrm W.
+$$
+
+| Operating point | Partial efficiency (%) | Total allowance (W) | Remaining allowance (W) |
+|---|---:|---:|---:|
+| 24 V / 50 W | 97.23 | 5.556 | 4.132 |
+| 24 V / 125 W | 96.98 | 13.889 | 9.998 |
+| 36 V / 50 W | 96.11 | 5.556 | 3.531 |
+| 36 V / 125 W | 95.90 | 13.889 | 8.541 |
+
+![Modeled partial losses and remaining allowable losses normalized to the total nominal loss budget at each corner.](Figures/semiconductor-remaining-loss-budget.svg){#fig-semiconductor-remaining-loss-budget width=95%}
+
+The largest modeled absolute loss occurs at 36 V and 125 W, while the smallest remaining absolute loss allowance occurs at 36 V and 50 W. A converter must satisfy the efficiency requirement across the complete operating range, not only at full load. Frequency-dependent and auxiliary losses can consume a larger fraction of the allowance at light load.
+
+The remaining allowances are conditional arithmetic results, not guaranteed margins. The assumed component parameters, actual operating currents, temperature and commutation dynamics must be revisited. In particular, the illustrative forward-conduction model exceeds the separate 3 W provisional diode allocation at the maximum sizing corner. The individual preliminary loss allocations are not a final mutually optimized budget.
+
+#### Preliminary electrical requirement register
+
+| Quantity | MOSFET | Diode |
+|---|---:|---:|
+| Maximum calculated average current (A) | 5.526 | 5.513 |
+| Maximum calculated RMS current (A) | 7.133 | 7.131 |
+| Maximum ideal conduction peak (A) | 10.058 | 10.058 |
+| Ideal normal blocking reference (V) | 36 | 36 |
+| Local-rail input survival reference (V) | 44 | 44 |
+| Conditional voltage rating threshold (V) | 68.25 | 67.5 |
+
+| Conditional requirement | Illustrative limit |
+|---|---:|
+| Working hot MOSFET on-resistance | 19.654 mΩ |
+| Combined effective overlap duration | 38.81 ns |
+| Total gate charge at 10 V drive | 47.62 nC |
+| MOSFET own output energy at 36.6 V | 0.9524 µJ |
+| Constant-drop diode forward voltage | 0.5442 V |
+| Minority-carrier recovery charge | 39.68 nC |
+
+The first table includes the normal ideal electrical stresses and conditional voltage thresholds from CALC-021 through CALC-023. Actual switching peak current, local input transient voltage and ringing are unverified. The second table summarizes the independent illustrative budgets from CALC-025 through CALC-037; these are not frozen component acceptance criteria. The piecewise-linear diode model must satisfy the joint intercept/slope constraint in CALC-034 rather than treating the constant-drop limit as an intercept requirement.
+
+The present results do not rule out asynchronous rectification under the hypothetical loss model. Retain the preliminary topology and frequency pending complete loss, thermal and transient verification. Actual parts remain unselected. Proceed to input current waveforms, input capacitor requirements, and input-filter sizing.
+
 ## Remaining power stage design
 
-Final capacitor sizing and closed-loop transient verification, remaining semiconductor switching and diode loss calculations, voltage-stress verification, input filter and switching simulation are pending. All real component selection is deferred to a dedicated later stage.
+Final capacitor sizing, closed-loop transient verification, complete loss and voltage-stress verification, input filter and switching simulation are pending. Preliminary semiconductor analytical requirements are complete. All real component selection is deferred to a dedicated later stage.
 
 # Magnetics and thermal design
 
@@ -3993,3 +4121,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.20 draft | Added CALC-030 nonlinear output charge and energy, CALC-031 output capacitance loss, CALC-032 conditional energy budget, and eight explanatory figures. No actual part selection. |
 | 0.5.21 draft | Added CALC-033 diode conduction loss, CALC-034 conditional forward characteristic, and three figures. Kept the discussion focused on electrical sizing. |
 | 0.5.22 draft | Added CALC-035 diode recovery, CALC-036 junction-capacitance energy, CALC-037 conditional charge allowance, and four figures. |
+| 0.5.23 draft | Added CALC-038 combined semiconductor and gate-drive loss model, CALC-039 partial efficiency and remaining loss allowance, preliminary electrical requirement register and two figures. Closed preliminary semiconductor analysis. |
