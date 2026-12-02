@@ -24,7 +24,7 @@
   - [x] 1.6.7 Parallel capacitor bank calculations (CALC-020; no part selection)
 - [ ] 1.7 Semiconductor electrical stresses and loss requirements
   - [x] 1.7.1–1.7.5 Current waveforms, average, RMS and peak stresses (CALC-021)
-  - [ ] Blocking voltage stress and voltage rating
+  - [x] 1.7.6 Blocking voltage stress and conditional rating requirements (CALC-022–023; voltage verification pending)
   - [ ] Conduction and switching losses, gate-drive requirements and diode behavior
 - [ ] 1.8 Input filter design and damping
 - [ ] 1.9 Switching simulation
@@ -72,4 +72,4 @@
 - [ ] Requirements verification
 - [ ] Final report
 
-Current task: 1.7.6 Semiconductor blocking voltage stresses. CALC-021 normal ideal peak 10.058 A; MOSFET maximum RMS 7.133 A, diode maximum RMS 7.131 A. Output capacitor bank is not selected. Effective capacitance and ESR/ESL remain analytical design variables; actual parts deferred to Phase 5. Preliminary capacitor bank RMS screening target: 0.65 A at applicable frequency and temperature. Provisional ripple allocation: 50 mV capacitive, 40 mV ESR, 10 mV ESL. Working output inductance: 33 µH nominal, 26.4 µH minimum effective under provisional assumptions. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.
+Current task: 1.7.7 MOSFET conduction loss. Ideal normal blocking reference 36 V; 44 V local-rail survival reference. Conditional rating sensitivity only: 68.25 V MOSFET and 67.5 V diode under illustrative 10 V spike and 80% utilization; no actual rating or part selected. CALC-021 normal ideal peak 10.058 A; MOSFET maximum RMS 7.133 A, diode maximum RMS 7.131 A. Output capacitor bank is not selected. Effective capacitance and ESR/ESL remain analytical design variables; actual parts deferred to Phase 5. Preliminary capacitor bank RMS screening target: 0.65 A at applicable frequency and temperature. Provisional ripple allocation: 50 mV capacitive, 40 mV ESR, 10 mV ESL. Working output inductance: 33 µH nominal, 26.4 µH minimum effective under provisional assumptions. Revisit the provisional 200 kHz frequency after semiconductor and magnetic design. Completed analytical steps do not imply that the converter requirements have been verified.

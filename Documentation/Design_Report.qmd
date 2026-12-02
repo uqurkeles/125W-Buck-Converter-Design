@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.15 draft"
+subtitle: "Engineering Design Report | v0.5.16 draft"
 lang: en
 format:
   typst:
@@ -2674,9 +2674,219 @@ The normal steady-state current requirements are summarized below. They are calc
 
 MOSFET turn-on current can exceed the ideal peak due to diode reverse recovery and parasitic charging. Startup, load steps, current limit, fault behavior, junction temperature, safe operating area and package limits remain to be assessed. The 44 V survival transient is not included as a normal operating corner. The next step is blocking voltage stress, including switching overshoot and the input survival requirement. No semiconductor has been selected yet.
 
+### CALC-022: Semiconductor blocking voltage stress
+
+Study references: Erickson and Maksimović, Chapter 4, Switch Realization, and Converter Circuits. This calculation establishes electrical requirements, not actual component selections.
+
+| Parameter | Working value |
+|---|---:|
+| Normal input voltage | 24–36 V |
+| Input survival transient | 44 V for 1 ms |
+| Nominal output voltage | 14 V |
+| Switching frequency | 200 kHz |
+| Maximum calculated MOSFET RMS current | 7.133 A |
+| Maximum calculated diode RMS current | 7.131 A |
+| Maximum ideal conduction peak current | 10.058 A |
+
+#### MOSFET voltage
+
+![Voltage references in the asynchronous buck. The high-side MOSFET is represented by an ideal switch.](Figures/semiconductor-voltage-references.svg){#fig-semiconductor-voltage-references width=92%}
+
+The MOSFET drain is connected to the input rail and its source to the switching node. Therefore,
+
+$$
+\boxed{v_{DS}=V_g-v_{SW}}.
+$$
+
+During ON, the ideal switching node equals the input voltage,
+
+$$
+v_{SW}=V_g,\qquad v_{DS}=V_g-V_g=0.
+$$
+
+A conducting real MOSFET has an approximate channel voltage drop
+
+$$
+v_{DS,on}\approx i_L R_{DS(on)}.
+$$
+
+During OFF, the diode carries the inductor current. With an ideal diode,
+
+$$
+v_{SW}=0,\qquad \boxed{v_{DS,off}=V_g}.
+$$
+
+Including the forward voltage of a conducting real diode gives
+
+$$
+v_{SW}\approx -V_F,\qquad
+\boxed{v_{DS,off}\approx V_g+V_F}.
+$$
+
+The MOSFET blocks the input voltage rather than the 14 V output voltage.
+
+#### Diode voltage
+
+The diode anode connects to return and its cathode to the switching node. The signed anode-to-cathode voltage is
+
+$$
+v_{AK}=v_A-v_K=-v_{SW}.
+$$
+
+During MOSFET ON, the ideal diode is reverse biased:
+
+$$
+v_{AK}=-V_g,\qquad \boxed{V_R=V_g}.
+$$
+
+Here the reverse voltage magnitude is defined as the positive cathode-to-anode voltage when the diode is reverse biased. During OFF, the real diode conducts:
+
+$$
+v_{AK}\approx V_F.
+$$
+
+![Ideal switching-node voltage, MOSFET drain-source voltage and diode reverse voltage at 36 V input and nominal 14 V output.](Figures/semiconductor-voltage-waveforms.svg){#fig-semiconductor-voltage-waveforms width=90%}
+
+| Quantity | ON | OFF |
+|---|---|---|
+| Switching-node voltage | Input voltage | Zero |
+| MOSFET current | Inductor current | Zero |
+| MOSFET drain-source voltage | Zero | Input voltage |
+| Diode current | Zero | Inductor current |
+| Diode reverse voltage | Input voltage | Zero |
+
+In the ideal switching model, each semiconductor has either zero current or zero voltage. Thus its instantaneous power dissipation is zero:
+
+$$
+p(t)=v(t)i(t)=0.
+$$
+
+Real components have conduction voltage drops and finite switching transitions, during which current and voltage can overlap. These mechanisms will be examined in the loss analysis.
+
+#### Normal and input-transient blocking conditions
+
+At the maximum normal input voltage, the ideal MOSFET and diode blocking stresses are both 36 V. The 44 V, 1 ms input survival condition is not a normal regulation requirement. Turning the MOSFET off does not necessarily remove voltage from its drain. If the 44 V event reaches the local power-stage input rail, a first ideal blocking reference is
+
+$$
+V_{\mathrm{block,ideal}}=44\ \mathrm V.
+$$
+
+If the diode conducts during the event, using the earlier illustrative forward drop of 0.6 V gives
+
+$$
+V_{DS,off}\approx44+0.6=44.6\ \mathrm V.
+$$
+
+This is an illustrative nonideal stress, not a verified worst-case voltage. The local input rail may differ from the specified source transient due to the input filter, source impedance and protection response. The shutdown state must also be analyzed. No actual diode forward voltage or protective clamp has been selected.
+
+### CALC-023: Parasitic inductance and voltage margin
+
+#### Commutation loop and inductive overshoot
+
+The PCB traces, vias and component terminals in the high-current commutation loop have parasitic inductance. During switching, the current in individual semiconductor branches changes rapidly even while the output inductor current is nearly continuous.
+
+![High-di/dt commutation loop formed by the local input capacitor, high-side switch and freewheeling diode. Distributed loop inductance is represented by a single illustrative element.](Figures/semiconductor-commutation-loop.svg){#fig-semiconductor-commutation-loop width=90%}
+
+An inductance subject to rapid current change develops a voltage:
+
+$$
+v_{\mathrm{par}}=L_{\mathrm{par}}\frac{di}{dt}.
+$$
+
+The parasitic loop inductance is not the 33 µH output inductor. For an illustrative 10 A branch-current change over 20 ns,
+
+$$
+\left|\frac{di}{dt}\right|=\frac{10}{20\times10^{-9}}
+=0.5\ \mathrm{A/ns}.
+$$
+
+A 10 nH parasitic inductance subjected to that slope develops a voltage magnitude of
+
+$$
+|v_{\mathrm{par}}|=10\times10^{-9}(0.5\times10^9)
+=5\ \mathrm V.
+$$
+
+![Inductive voltage magnitude versus parasitic inductance for a 10 A current change over several assumed transition times.](Figures/semiconductor-inductive-voltage.svg){#fig-semiconductor-inductive-voltage width=94%}
+
+Reducing the physical commutation-loop area and its inductance reduces the inductive voltage for a given current slope. Gate-drive strength and gate resistance can also influence transition speed, but deliberately slowing transitions can increase switching loss. Layout, gate drive and thermal design therefore interact.
+
+The expression is a first-order sensitivity calculation, not a complete ringing or overshoot model. Actual semiconductor terminal voltage depends on the distributed inductances, capacitances, diode recovery, device characteristics and commutation paths. The sign and magnitude of the voltage at each device must be verified independently.
+
+#### Illustrative stress and rating calculation
+
+A negative switching-node excursion can increase MOSFET drain-source voltage, while a positive excursion can increase diode reverse voltage. For the simplified local-rail model,
+
+$$
+V_{DS,pk}\approx V_g+V_F+V_{\mathrm{spike,Q}}
+$$
+
+$$
+V_{R,pk}\approx V_g+V_{\mathrm{spike,D}}.
+$$
+
+The two spikes need not occur simultaneously or have equal magnitudes. As an illustrative screening case, I assume a 10 V additional excursion for each device independently. This is not a measured spike or a guaranteed upper bound.
+
+| Condition | MOSFET (V) | Diode (V) |
+|---|---:|---:|
+| Normal ideal maximum | 36 | 36 |
+| Normal with illustrative diode forward drop | 36.6 | 36 |
+| Normal with illustrative 10 V spike | 46.6 | 46 |
+| 44 V local transient, without spike | 44.6 | 44 |
+| 44 V local transient with illustrative spike | 54.6 | 54 |
+
+The last row represents a hypothetical switching event before protection inhibits switching, assuming the local rail reaches 44 V. It does not imply that operation must continue throughout the 1 ms survival event. The forward drop, local input voltage and spike assumptions require later verification.
+
+For a preliminary voltage-rating sensitivity example, I use an 80% maximum utilization of the rated blocking voltage:
+
+$$
+\frac{V_{\mathrm{stress,max}}}{V_{\mathrm{rated}}}\leq 0.8,
+\qquad
+\boxed{V_{\mathrm{rated,min}}=\frac{V_{\mathrm{stress,max}}}{0.8}}.
+$$
+
+The 80% utilization is an illustrative design allowance, not a MIT requirement, a universal derating rule or a final design decision.
+
+For the hypothetical MOSFET stress,
+
+$$
+V_{DS,rated,min}=\frac{54.6}{0.8}=68.25\ \mathrm V.
+$$
+
+For the diode reverse-voltage stress,
+
+$$
+V_{RRM,min}=\frac{54}{0.8}=67.5\ \mathrm V.
+$$
+
+| Example voltage class (V) | 80% utilization limit (V) | MOSFET utilization at 54.6 V (%) |
+|---:|---:|---:|
+| 60 | 48 | 91.0 |
+| 80 | 64 | 68.25 |
+| 100 | 80 | 54.6 |
+
+![Illustrative voltage-class comparison against a hypothetical 54.6 V stress and the provisional 80% utilization target.](Figures/semiconductor-voltage-margin.svg){#fig-semiconductor-voltage-margin width=92%}
+
+The 80 V and 100 V example classes satisfy the hypothetical screening criterion; the 60 V class does not. No voltage class or manufacturer part number has been selected. A higher voltage rating alone does not establish lower loss or better performance. Within comparable technology and die area, higher blocking voltage generally involves trade-offs in channel resistance and other properties.
+
+| Analytical requirement or assumption | Value |
+|---|---|
+| Ideal normal blocking reference | 36 V |
+| Ideal blocking reference if the local rail reaches the specified transient | 44 V |
+| Illustrative normal MOSFET RMS current | 7.133 A |
+| Illustrative normal diode RMS current | 7.131 A |
+| Maximum calculated ideal conduction peak | 10.058 A |
+| Illustrative extra switching voltage | 10 V per device, independently |
+| Illustrative rating utilization | 80% |
+| Conditional MOSFET rating threshold | 68.25 V |
+| Conditional diode repetitive reverse rating threshold | 67.5 V |
+| Actual voltage rating and part selection | Deferred |
+
+The rating thresholds are conditional on the assumed spikes and derating. The repetitive switching stress, transient survival, avalanche behavior, safe operating area, junction temperature and protection response must be verified separately; avalanche capability is not assumed to be an acceptable normal clamp. Diode repetitive reverse voltage rating is a device-selection parameter, and any nonrepetitive transient allowance must be checked separately. Neither the hypothetical spike nor the local rail during the input transient has been established. The next step is MOSFET conduction-loss analysis using the calculated RMS currents and a generic channel-resistance model.
+
 ## Remaining power stage design
 
-Final capacitor sizing and closed-loop transient verification, semiconductor voltage stress and loss calculations, input filter and switching simulation are pending. All real component selection is deferred to a dedicated later stage.
+Final capacitor sizing and closed-loop transient verification, semiconductor loss calculations, voltage-stress verification, input filter and switching simulation are pending. All real component selection is deferred to a dedicated later stage.
 
 # Magnetics and thermal design
 
@@ -2742,3 +2952,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.13 draft | Added CALC-020 parallel-bank impedance and preliminary component sizing, DD-004, real part references and four technical figures. |
 | 0.5.14 draft | Added CALC-021 semiconductor current waveforms, average, RMS and peak current derivations, operating corners and five figures. |
 | 0.5.15 draft | Clarified static-to-transient voltage margin and controller-delay assumptions. Withdrew DD-004 and actual capacitor selection; retained generic CALC-020 and deferred part selection to the dedicated stage. |
+| 0.5.16 draft | Added CALC-022 blocking voltage and CALC-023 parasitic inductance and conditional voltage-margin analysis, with five explanatory figures. No part selection. |
