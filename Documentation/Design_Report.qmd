@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.17 draft"
+subtitle: "Engineering Design Report | v0.5.18 draft"
 lang: en
 format:
   typst:
@@ -3041,6 +3041,252 @@ $$
 
 This condition applies where the remaining budget is positive, with all losses evaluated consistently at that operating point; losses and junction temperature can themselves depend on the resistance. A larger die can reduce resistance but increase charge and capacitance within comparable technologies. Minimum resistance therefore does not necessarily minimize total loss. The assumed 1 W allocation and 1.5 temperature multiplier are illustrative; no MOSFET rating, drive voltage or part number is selected. The next step is switching transition loss.
 
+### MOSFET switching transition losses
+
+Study references: Erickson and Maksimović, Chapter 4, Switch Realization, and Converter Circuits. This section extends the illustrative frequency comparison in CALC-006. No actual MOSFET or gate driver is selected.
+
+#### Physical origin of switching loss
+
+For an ideal switch, either the current or the voltage is zero in each steady switching state. Real devices need finite time to change between those states, so drain-source voltage and drain current can coexist. Their instantaneous product is power:
+
+$$
+p_Q(t)=v_{DS}(t)i_Q(t).
+$$
+
+For example, 9 A flowing while the drain-source voltage is 20 V corresponds to 180 W of instantaneous power. Although high, this power lasts only for a short interval during switching. Its time integral is energy, in joules rather than watts:
+
+$$
+\boxed{E_{on}=\int_{\mathrm{turn-on}}v_{DS}(t)i_Q(t)\,dt}.
+$$
+
+![Illustrative hard-switching turn-on with sequential linear current rise and voltage fall. The area under the instantaneous power curve is the transition energy.](Figures/mosfet-turn-on-energy.svg){#fig-mosfet-turn-on-energy width=92%}
+
+#### Turn-on energy derivation
+
+For the initial hard-switching approximation, assume the diode holds the switching node near return while MOSFET current rises linearly from zero to the inductor current over the interval $t_{i,r}$. Ignore the diode drop, reverse recovery, capacitance currents, parasitic inductance and change in inductor current over this short transition.
+
+$$
+v_{DS}(t)\approx V_g,\qquad
+i_Q(t)\approx I_L\frac{t}{t_{i,r}}.
+$$
+
+The first energy contribution is
+
+$$
+E_1=\int_0^{t_{i,r}}V_gI_L\frac{t}{t_{i,r}}\,dt
+=\frac{V_gI_L}{t_{i,r}}
+\left[\frac{t^2}{2}\right]_0^{t_{i,r}}
+$$
+
+$$
+\boxed{E_1=\frac{1}{2}V_gI_Lt_{i,r}}.
+$$
+
+During the second interval, with its own time origin, assume the MOSFET carries approximately constant current while its drain-source voltage falls linearly:
+
+$$
+i_Q(t)\approx I_L,\qquad
+v_{DS}(t)\approx V_g\left(1-\frac{t}{t_{v,f}}\right).
+$$
+
+Therefore,
+
+$$
+E_2=\int_0^{t_{v,f}} V_gI_L
+\left(1-\frac{t}{t_{v,f}}\right)\,dt
+=\frac{1}{2}V_gI_Lt_{v,f}.
+$$
+
+Defining the total effective turn-on transition duration as
+
+$$
+t_{on}=t_{i,r}+t_{v,f},
+$$
+
+gives
+
+$$
+\boxed{E_{on}\approx\frac{1}{2}V_gI_Lt_{on}}.
+$$
+
+Here $t_{on}$ denotes the short current-voltage transition interval, not the MOSFET conduction interval $DT_s$ or a datasheet turn-on delay. Datasheet timing definitions and measurement conditions must be checked before substituting actual values.
+
+#### Turn-off energy and average switching power
+
+In the corresponding idealized turn-off sequence, drain-source voltage rises while current remains approximately constant; current then transfers to the diode while the MOSFET voltage is approximately constant.
+
+![Illustrative sequential turn-off voltage rise, current fall and associated instantaneous power.](Figures/mosfet-turn-off-energy.svg){#fig-mosfet-turn-off-energy width=92%}
+
+With the effective turn-off duration defined by $t_{off}=t_{v,r}+t_{i,f}$,
+
+$$
+E_{off}\approx\frac{1}{2}V_gI_L(t_{v,r}+t_{i,f})
+=\frac{1}{2}V_gI_Lt_{off}.
+$$
+
+One turn-on and one turn-off occur in each switching period:
+
+$$
+E_{sw}=E_{on}+E_{off}.
+$$
+
+The average transition power is energy per period multiplied by switching frequency:
+
+$$
+P_{sw}=\frac{E_{sw}}{T_s}=E_{sw}f_{sw}.
+$$
+
+Consequently,
+
+$$
+\boxed{P_{sw}\approx
+\frac{1}{2}V_gI_L(t_{on}+t_{off})f_{sw}}.
+$$
+
+The expression estimates overlap loss only. Diode reverse recovery, nonlinear MOSFET output capacitance, gate-drive losses and ringing are not included. Those contributions must be treated consistently to avoid double counting when using measured switching energy or a detailed device model.
+
+#### Why the coefficient depends on transition shape
+
+The factor one-half follows from the triangular instantaneous power waveform of the sequential linear-transition model. It is not a universal switching-loss coefficient. Consider instead simultaneous linear voltage fall and current rise over the same total interval $t_x$:
+
+$$
+v(t)=V_g\left(1-\frac{t}{t_x}\right),
+\qquad
+i(t)=I_L\frac{t}{t_x}.
+$$
+
+Their product is
+
+$$
+p(t)=V_gI_L\left(\frac{t}{t_x}-\frac{t^2}{t_x^2}\right).
+$$
+
+Integrating yields
+
+$$
+E=V_gI_L\left[\frac{t^2}{2t_x}
+-\frac{t^3}{3t_x^2}\right]_0^{t_x}
+=\boxed{\frac{1}{6}V_gI_Lt_x}.
+$$
+
+![Comparison of normalized instantaneous power for sequential and simultaneous linear transitions of equal total duration. The sequential model has a triangular power waveform; the simultaneous model has a parabolic waveform with a peak of one-quarter of VI.](Figures/mosfet-transition-shapes.svg){#fig-mosfet-transition-shapes width=90%}
+
+These are two different illustrative waveforms, not a prediction of which shape the hardware will follow. Transition duration alone does not establish energy. In switching simulation, the energy will be obtained by integrating instantaneous device voltage times current over appropriately defined transition windows.
+
+#### Effect of inductor ripple on commutation current
+
+In ideal CCM, the switch turns on near the minimum inductor current and turns off near the maximum:
+
+$$
+I_{L,min}=I_L-\frac{\Delta i_{L,pp}}{2},
+\qquad
+I_{L,max}=I_L+\frac{\Delta i_{L,pp}}{2}.
+$$
+
+Using these currents instead of the mean gives the refined sequential model
+
+$$
+E_{on}\approx\frac{1}{2}V_gI_{L,min}t_{on},
+\qquad
+E_{off}\approx\frac{1}{2}V_gI_{L,max}t_{off}
+$$
+
+$$
+\boxed{P_{sw}\approx\frac{V_gf_{sw}}{2}
+\left(I_{L,min}t_{on}+I_{L,max}t_{off}\right)}.
+$$
+
+If the effective turn-on and turn-off durations are equal, the ripple terms cancel in the sum and the mean-current expression is recovered. If durations differ, the two commutation currents should be retained. Recovery and charging currents can raise actual turn-on current above the ideal inductor valley.
+
+#### CALC-026: Nominal switching transition loss
+
+Reuse the illustrative effective transition durations from CALC-006:
+
+$$
+t_{on}=20\ \mathrm{ns},\qquad
+t_{off}=20\ \mathrm{ns},\qquad
+t_\Sigma=t_{on}+t_{off}=40\ \mathrm{ns}.
+$$
+
+At nominal 36 V input and 125 W output,
+
+$$
+I_L=\frac{125}{14}=8.92857\ \mathrm A.
+$$
+
+The energy per cycle and average power are
+
+$$
+E_{sw}=\frac{1}{2}(36)(8.92857)(40\times10^{-9})
+=6.42857\ \mu\mathrm J
+$$
+
+$$
+P_{sw}=6.42857\times10^{-6}(200000)
+=1.28571\ \mathrm W.
+$$
+
+| Input (V) | Load (W) | Transition loss (W) | Conduction loss at illustrative 10 mΩ (W) |
+|---:|---:|---:|---:|
+| 24 | 50 | 0.343 | 0.075 |
+| 24 | 125 | 0.857 | 0.465 |
+| 36 | 50 | 0.514 | 0.050 |
+| 36 | 125 | 1.286 | 0.311 |
+
+![Nominal transition loss compared with the constant 10 mΩ conduction-loss model from CALC-024, at all four operating corners.](Figures/mosfet-switching-conduction-corners.svg){#fig-mosfet-switching-conduction-corners width=95%}
+
+For these fixed timing and resistance assumptions, transition loss increases with input voltage while conduction loss decreases. The transition loss also exceeds conduction loss at all four illustrated corners. Actual switching times depend on device characteristics and drive conditions, so these rankings are conditional.
+
+#### CALC-027: Conditional switching duration requirement
+
+For an initial conservative sizing model, use the following normal-operation quantities:
+
+| Quantity | Assumed value |
+|---|---:|
+| Blocking voltage including illustrative 0.6 V diode drop | 36.6 V |
+| Maximum ideal conduction peak from CALC-021 | 10.05807 A |
+| Maximum frequency under the illustrative ±5% tolerance | 210 kHz |
+
+The peak current was calculated at minimum frequency, whereas the frequency in this calculation is the maximum. Combining these separate extrema is intentionally conservative for the simplified sequential-overlap model, not a claim that they occur at the same physical operating point. The 44 V survival transient and overshoot are not treated as repetitive normal switching conditions.
+
+Replacing both ideal commutation currents by the maximum ideal conduction peak gives the conditional estimate
+
+$$
+P_{sw}\lesssim\frac{1}{2}V_{DS}I_{pk}t_\Sigma f_{sw,max}.
+$$
+
+For example, if both effective transition durations are 20 ns, the conservative model gives 1.54613 W. Using the nominally equal transitions with the 9.19643 A mean current at the fixed-resistor voltage-tolerance corner, the corresponding idealized estimate at 36.6 V and 210 kHz is 1.41368 W. Neither is a rigorous upper bound on total real switching loss.
+
+For illustration, allocate 1.5 W to the overlap loss alone. Solving for allowable combined duration,
+
+$$
+\boxed{t_{\Sigma,max}=
+\frac{2P_{sw,\mathrm{budget}}}{V_{DS}I_{pk}f_{sw,max}}}.
+$$
+
+Substitution gives
+
+$$
+t_{\Sigma,max}=
+\frac{2(1.5)}{36.6(10.05807)(210000)}
+=38.8067\ \mathrm{ns}.
+$$
+
+If the two durations are equal, the corresponding allowance is approximately 19.4033 ns each.
+
+| Illustrative overlap-loss allocation (W) | Maximum total effective duration (ns) | Equal duration per edge (ns) |
+|---:|---:|---:|
+| 0.5 | 12.94 | 6.47 |
+| 1.0 | 25.87 | 12.94 |
+| 1.5 | 38.81 | 19.40 |
+| 2.0 | 51.74 | 25.87 |
+
+![Conditional transition loss versus combined transition duration under the conservative normal sizing assumptions, with illustrative loss-budget lines.](Figures/mosfet-transition-time-budget.svg){#fig-mosfet-transition-time-budget width=94%}
+
+A shorter transition reduces modeled overlap loss, but faster commutation can increase the inductive voltage and EMI. The final allowable time must be determined from the full converter loss budget at every required operating point, including gate-drive, capacitance, recovery and other losses, and from voltage and thermal verification. The 20 ns edge durations, 0.6 V forward drop, ±5% frequency tolerance and 1.5 W allocation are preliminary assumptions. No part, final timing target or gate resistance is selected.
+
+The next step is the physical gate-charge characteristic, including the Miller plateau, and its relationship to gate-drive current and switching time.
+
 ## Remaining power stage design
 
 Final capacitor sizing and closed-loop transient verification, remaining semiconductor switching and diode loss calculations, voltage-stress verification, input filter and switching simulation are pending. All real component selection is deferred to a dedicated later stage.
@@ -3114,3 +3360,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.15 draft | Clarified static-to-transient voltage margin and controller-delay assumptions. Withdrew DD-004 and actual capacitor selection; retained generic CALC-020 and deferred part selection to the dedicated stage. |
 | 0.5.16 draft | Added CALC-022 blocking voltage and CALC-023 parasitic inductance and conditional voltage-margin analysis, with five explanatory figures. No part selection. |
 | 0.5.17 draft | Added CALC-024 MOSFET conduction loss and CALC-025 conditional on-resistance requirements, gate-drive and temperature discussion, and six technical figures. |
+| 0.5.18 draft | Added CALC-026 switching transition energy and loss, CALC-027 conditional duration budget, and five technical figures. |
