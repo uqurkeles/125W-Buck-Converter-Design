@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.18 draft"
+subtitle: "Engineering Design Report | v0.5.19 draft"
 lang: en
 format:
   typst:
@@ -3287,6 +3287,181 @@ A shorter transition reduces modeled overlap loss, but faster commutation can in
 
 The next step is the physical gate-charge characteristic, including the Miller plateau, and its relationship to gate-drive current and switching time.
 
+### Gate charge, Miller plateau and gate-drive requirements
+
+Study references: Erickson and Maksimović, Chapter 4; Converter Circuits, switch realization; Nexperia AN90059, Sections 2 and 3. The preceding CALC-027 gives an illustrative equal-edge overlap-duration allowance of 19.4033 ns. Here I relate that duration to gate charge and driver current, without selecting a component.
+
+#### Intrinsic capacitances
+
+The insulated gate creates capacitive coupling between the MOSFET terminals. The principal lumped capacitances are gate-source $C_{GS}$, gate-drain $C_{GD}$ and drain-source $C_{DS}$. Charging the gate creates the conducting channel; gate-drain coupling affects voltage transitions; the drain-source capacitance contributes to output charge and switching energy. Gate leakage is neglected in the following dynamic model.
+
+![Three-terminal intrinsic capacitance model.](Figures/gate-intrinsic-capacitances.svg){#fig-gate-intrinsic width=85%}
+
+Common datasheet small-signal capacitance definitions are
+
+$$
+C_{iss}=C_{GS}+C_{GD},\qquad
+C_{oss}=C_{DS}+C_{GD},\qquad
+C_{rss}=C_{GD}.
+$$
+
+These are measured under specified bias and frequency conditions. In particular, the gate-drain and drain-source capacitances vary with terminal voltages. A single input-capacitance number is not a sufficient switching-time model.
+
+![Conceptual voltage dependence of capacitances, not actual part data.](Figures/gate-capacitance-bias.svg){#fig-gate-cap-bias width=90%}
+
+#### Capacitance and charge
+
+For constant capacitance, $Q=CV$. For a nonlinear two-terminal capacitive element the charge increment is
+
+$$
+\Delta Q=\int_{V_1}^{V_2} C(v)\,dv.
+$$
+
+The gate current is the time derivative of gate charge along the switching trajectory:
+
+$$
+i_G=\frac{dQ_G}{dt},\qquad
+\Delta Q_G=\int_{t_1}^{t_2}i_G(t)\,dt.
+$$
+
+With the average current over the interval,
+
+$$
+\boxed{\Delta t=\frac{\Delta Q_G}{I_{G,avg}}}.
+$$
+
+Transferring 10 nC in 10 ns requires an average of 1 A over that interval. This is distinct from the drain current and from the average gate supply current over a whole period.
+
+#### Miller plateau
+
+![Illustrative inductive-load turn-on waveforms against gate charge, with four switching regions. The horizontal axis is proportional to time only for constant gate current.](Figures/gate-miller-regions.svg){#fig-gate-miller-regions width=95%}
+
+Region I charges the gate to threshold with negligible drain current. In region II the drain current rises as the MOSFET takes over current from the freewheeling diode. In region III the current is approximately the load current while drain-source voltage falls and gate voltage remains near the plateau. Region IV raises the gate voltage to the intended drive level, further reducing the on-resistance. The actual plateau need not be flat; its voltage and charge depend on bias and device characteristics.
+
+In a simplified lumped differential-capacitance model,
+
+$$
+v_{GD}=v_{GS}-v_{DS},
+$$
+
+$$
+i_G=C_{GS}\frac{dv_{GS}}{dt}
++C_{GD}\frac{dv_{GD}}{dt}
+=(C_{GS}+C_{GD})\frac{dv_{GS}}{dt}
+-C_{GD}\frac{dv_{DS}}{dt}.
+$$
+
+During the approximate plateau, $dv_{GS}/dt\approx0$, giving
+
+$$
+\boxed{\frac{dv_{DS}}{dt}\approx-\frac{i_G}{C_{GD}}}.
+$$
+
+Much of the gate current changes gate-drain charge rather than raising gate-source voltage. Because the capacitance varies with voltage, this slope is a local approximation, not a constant over the entire transition. Higher gate current may reduce transition energy but increase ringing and EMI.
+
+#### CALC-028: Transition charge and gate current
+
+The following values are hypothetical, chosen only for calculation:
+
+| Quantity | Illustrative value |
+|---|---:|
+| Gate-source charge up to plateau, QGS | 10 nC |
+| Portion associated with drain-current rise, QGS2 | 5 nC |
+| Miller charge, QGD | 10 nC |
+| Total gate charge to drive voltage, QG | 40 nC |
+
+The notation QGS2 is used here for the current-rise portion of QGS; not every datasheet separates it. The remaining gate charge includes pre-threshold and post-plateau charge. The 19.4033 ns duration in CALC-027 refers to the overlap interval, not the total gate-charging duration. For the sequential transition approximation,
+
+$$
+Q_{\mathrm{transition}}\approx Q_{GS2}+Q_{GD}
+=15\ \mathrm{nC}.
+$$
+
+$$
+I_{G,avg,\mathrm{transition}}\approx
+\frac{15\ \mathrm{nC}}{19.4033\ \mathrm{ns}}
+=0.7731\ \mathrm A.
+$$
+
+This is an average during the relevant transition, not a peak output rating or a continuous driver current. The driver sources charge at turn-on and sinks it at turn-off. Pull-up and pull-down capability can differ. Actual turn-off charge and timing also depend on the trajectory.
+
+![Equivalent gate-drive path with driver output resistance, external gate resistance, internal gate resistance and gate load. All gate-drive voltages are relative to the moving source of the high-side switch.](Figures/gate-drive-resistance.svg){#fig-gate-drive-resistance width=90%}
+
+For each direction, total series resistance is approximated by
+
+$$
+R_{\mathrm{total}}=R_{\mathrm{driver}}+R_{G,ext}+R_{G,int}.
+$$
+
+Near the Miller plateau, the approximate source and sink current magnitudes are
+
+$$
+I_{G,on}\approx
+\frac{V_{DRV,H}-V_{\mathrm{plateau}}}{R_{\mathrm{total,on}}},
+\qquad
+|I_{G,off}|\approx
+\frac{V_{\mathrm{plateau}}-V_{DRV,L}}{R_{\mathrm{total,off}}}.
+$$
+
+For illustrative high and low drive voltages of 10 V and 0 V, a 5 V plateau and 5 Ω total resistance in either direction, both plateau current magnitudes are approximately 1 A. With 10 nC Miller charge,
+
+$$
+t_M\approx\frac{Q_{GD}}{I_{G,\mathrm{plateau}}}
+=\frac{10\ \mathrm{nC}}{1\ \mathrm A}=10\ \mathrm{ns}.
+$$
+
+![Sensitivity of the turn-on Miller interval to total resistance and hypothetical Miller charge, for 10 V drive and a 5 V plateau.](Figures/gate-miller-time.svg){#fig-gate-miller-time width=95%}
+
+The remaining illustrative current-rise allowance is 19.4033 - 10 = 9.4033 ns. For 5 nC in that interval,
+
+$$
+I_{G,\mathrm{rise}}\gtrsim\frac{5\ \mathrm{nC}}{9.4033\ \mathrm{ns}}
+=0.532\ \mathrm A.
+$$
+
+The gate current is not constant outside the plateau in a resistive voltage-source model. The peak initial current in the idealized 10 V / 5 Ω path is 2 A, distinct from the 1 A plateau current; the actual output characteristic and gate loop inductance must be checked. These calculations are conditional estimates, not a proof that the proposed overlap time is achievable. The 5 Ω is a total path resistance, not an external resistor selection.
+
+#### CALC-029: Gate-drive supply current and energy
+
+For conventional non-energy-recovering unipolar drive, the gate supply delivers approximately QG on each charging event. At 40 nC and 200 kHz,
+
+$$
+\boxed{I_{DRV,avg}\approx Q_G f_{sw}}
+=40\times10^{-9}(200000)=8\ \mathrm{mA}.
+$$
+
+![Illustrative short gate charging pulses and average supply current. Pulse widths are exaggerated for legibility.](Figures/gate-supply-current.svg){#fig-gate-supply-current width=90%}
+
+At a 10 V supply, the associated power is
+
+$$
+\boxed{P_{\mathrm{gate}}\approx Q_G V_{DRV} f_{sw}}
+=40\times10^{-9}(10)(200000)
+=80\ \mathrm{mW}.
+$$
+
+For this conventional drive, the supply energy per full charging and discharging cycle is approximately QG times the drive voltage. There is no additional factor of two. The dissipation is distributed among the driver output stage, external and internal gate resistances, rather than all being deposited in the power MOSFET junction. Driver quiescent current, bootstrap and auxiliary conversion losses must be considered separately.
+
+For an illustrative 100 mW gate-charge power allocation at the provisional upper switching frequency of 210 kHz,
+
+$$
+Q_{G,max}=\frac{P_{\mathrm{gate,budget}}}{V_{DRV}f_{sw,max}}
+=\frac{0.1}{10(210000)}
+=47.619\ \mathrm{nC}.
+$$
+
+| Total gate charge (nC) | Power at 200 kHz, 10 V (mW) | Power at 210 kHz, 10 V (mW) |
+|---:|---:|---:|
+| 20 | 40 | 42 |
+| 40 | 80 | 84 |
+| 60 | 120 | 126 |
+| 80 | 160 | 168 |
+| 100 | 200 | 210 |
+
+![Gate-drive charge power sensitivity at 200 and 210 kHz, with the illustrative 100 mW allocation.](Figures/gate-charge-power-budget.svg){#fig-gate-charge-power-budget width=94%}
+
+Transition-related charge controls timing, while total gate charge controls this supply-energy estimate. The 0.773 A transition-average current, 1 A illustrative plateau current, 10 ns Miller interval and 47.62 nC conditional charge budget are not final specifications. No MOSFET, driver, drive voltage or gate resistor has been selected. The next calculation considers nonlinear output capacitance and its stored energy, distinguishing output charge and output energy from gate charge and avoiding double counting with measured switching energy.
+
 ## Remaining power stage design
 
 Final capacitor sizing and closed-loop transient verification, remaining semiconductor switching and diode loss calculations, voltage-stress verification, input filter and switching simulation are pending. All real component selection is deferred to a dedicated later stage.
@@ -3331,6 +3506,8 @@ No current-design simulation or hardware measurement has been completed in this 
 - ROHM, [MOSFET On-Resistance (RDS(on))](https://techweb.rohm.com/product/transistors-diodes/transistors/23724/), gate-drive and temperature dependence.
 - Analog Devices, [MOSFET Power Dissipation Calculation in High-Power Supply](https://www.analog.com/en/resources/technical-articles/2022/07/16/08/01/mosfet-power-dissipation-calculation-in-highpower-supply.html), conduction loss and junction temperature.
 
+- Nexperia, [Power MOSFET gate driver fundamentals, AN90059](https://assets.nexperia.com/documents/application-note/AN90059.pdf), Sections 2–3, gate capacitance, gate charge and driver requirements.
+
 # Revision history
 
 | Revision | Notes |
@@ -3361,3 +3538,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.16 draft | Added CALC-022 blocking voltage and CALC-023 parasitic inductance and conditional voltage-margin analysis, with five explanatory figures. No part selection. |
 | 0.5.17 draft | Added CALC-024 MOSFET conduction loss and CALC-025 conditional on-resistance requirements, gate-drive and temperature discussion, and six technical figures. |
 | 0.5.18 draft | Added CALC-026 switching transition energy and loss, CALC-027 conditional duration budget, and five technical figures. |
+| 0.5.19 draft | Added CALC-028 gate charge and Miller timing, CALC-029 gate supply power, and seven explanatory figures. Component selection deferred. |
