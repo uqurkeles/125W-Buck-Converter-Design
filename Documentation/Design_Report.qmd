@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.16 draft"
+subtitle: "Engineering Design Report | v0.5.17 draft"
 lang: en
 format:
   typst:
@@ -2884,9 +2884,166 @@ The 80 V and 100 V example classes satisfy the hypothetical screening criterion;
 
 The rating thresholds are conditional on the assumed spikes and derating. The repetitive switching stress, transient survival, avalanche behavior, safe operating area, junction temperature and protection response must be verified separately; avalanche capability is not assumed to be an acceptable normal clamp. Diode repetitive reverse voltage rating is a device-selection parameter, and any nonrepetitive transient allowance must be checked separately. Neither the hypothetical spike nor the local rail during the input transient has been established. The next step is MOSFET conduction-loss analysis using the calculated RMS currents and a generic channel-resistance model.
 
+### MOSFET conduction losses
+
+Study references: Erickson and Maksimović, Chapters 3 and 4, and Converter Circuits. The following calculations establish electrical requirements only. Actual component selection is deferred.
+
+#### On-state resistance and gate drive
+
+An ideal ON switch has zero voltage drop. A fully enhanced real MOSFET has a finite drain-to-source on-state resistance, including the channel, drift region, contacts and package contributions. For the first-order resistive model,
+
+$$
+v_{DS,on}(t)=i_D(t)R_{DS(on)}.
+$$
+
+![Ideal ON switch and equivalent resistive model of the conducting MOSFET.](Figures/mosfet-on-resistance.svg){#fig-mosfet-on-resistance width=85%}
+
+For example, a 10 mΩ resistance carrying 10 A has an instantaneous drop of 0.1 V and instantaneous dissipation of 1 W. This is not the cycle-average loss of the buck switch.
+
+For an N-channel MOSFET, a sufficiently positive gate-to-source voltage forms and enhances the conducting channel. The on-resistance generally falls as gate drive is increased into the fully enhanced region. The threshold voltage specifies the onset of conduction at a small test current, not the voltage needed for rated low on-resistance. Actual resistance depends on gate-source voltage, current and junction temperature.
+
+![Conceptual gate-voltage dependence of on-resistance. The weak-drive region is not necessarily well described by a linear resistor. This is not a device characteristic.](Figures/mosfet-resistance-gate.svg){#fig-mosfet-resistance-gate width=90%}
+
+The high-side N-channel gate voltage is referenced to its moving source:
+
+$$
+V_{GS}=V_G-V_S.
+$$
+
+For an illustrative 36 V source potential and 10 V gate-source drive, the gate must reach approximately 46 V relative to return. This illustrates the need for a floating high-side drive; the actual drive voltage and bootstrap design are pending.
+
+#### CALC-024: Average conduction power
+
+During conduction, instantaneous power is
+
+$$
+p_{Q,\mathrm{cond}}(t)=v_{DS,on}(t)i_Q(t)
+=i_Q^2(t)R_{DS(on)}.
+$$
+
+For an approximately constant on-resistance at the working temperature and drive voltage,
+
+$$
+P_{Q,\mathrm{cond}}=
+\frac{1}{T_s}\int_0^{T_s}i_Q^2(t)R_{DS(on)}dt
+=R_{DS(on)}\frac{1}{T_s}\int_0^{T_s}i_Q^2(t)dt.
+$$
+
+The integral normalized by the period is the square of the MOSFET RMS current. Therefore,
+
+$$
+\boxed{P_{Q,\mathrm{cond}}=I_{Q,rms}^2R_{DS(on)}}.
+$$
+
+Using the result from CALC-021,
+
+$$
+\boxed{P_{Q,\mathrm{cond}}=
+D\left(I_L^2+\frac{\Delta i_{L,pp}^2}{12}\right)R_{DS(on)}}.
+$$
+
+The MOSFET RMS current already includes its nonconducting interval. Multiplying this RMS-based loss by duty cycle a second time would be incorrect. This model excludes transition losses, capacitance charging, leakage and other mechanisms.
+
+For an illustrative working on-resistance of 10 mΩ, at 24 V input and 125 W output,
+
+$$
+P_{Q,\mathrm{cond}}=(6.82209)^2(0.010)
+=0.46541\ \mathrm W.
+$$
+
+| Input (V) | Load (W) | MOSFET RMS (A) | Conduction loss at 10 mΩ (W) |
+|---:|---:|---:|---:|
+| 24 | 50 | 2.735 | 0.075 |
+| 24 | 125 | 6.822 | 0.465 |
+| 36 | 50 | 2.239 | 0.050 |
+| 36 | 125 | 5.573 | 0.311 |
+
+![MOSFET conduction loss at the four nominal corners with a constant illustrative 10 mΩ on-resistance.](Figures/mosfet-conduction-corners.svg){#fig-mosfet-conduction-corners width=95%}
+
+The largest conduction loss occurs at low input voltage and full load for this constant-resistance model. At lower input voltage the MOSFET conducts for a larger fraction of each period. The worst switching-loss corner need not be the same.
+
+#### Junction temperature and electrothermal interaction
+
+Junction temperature is the temperature of the semiconductor die, not ambient or package temperature. At adequate gate overdrive, increased temperature generally reduces carrier mobility and increases power MOSFET on-resistance. Actual behavior depends on the device and bias. Expressing the temperature dependence as a resistance multiplier,
+
+$$
+R_{DS(on)}(T_j)=R_{DS(on),25^\circ C}k_T.
+$$
+
+For an illustrative 10 mΩ reference resistance and a multiplier of 1.5, the hot resistance is 15 mΩ and conduction loss increases by 50% at the same RMS current.
+
+![Illustrative linear temperature sensitivity, assuming a multiplier of 1.5 at 100 degrees Celsius. The curves are not guaranteed characteristics of any MOSFET.](Figures/mosfet-temperature-sensitivity.svg){#fig-mosfet-temperature-sensitivity width=94%}
+
+For the plot only, use
+
+$$
+k_T=1+\frac{T_j-25^\circ C}{150^\circ C}.
+$$
+
+At the conservative RMS current of 7.13309 A, the 10 mΩ reference yields 0.50881 W, while 15 mΩ yields 0.76321 W.
+
+![Electrothermal interaction: increased dissipation raises junction temperature, which can increase resistance and dissipation. Heat removal provides a counteracting thermal path.](Figures/mosfet-electrothermal-feedback.svg){#fig-mosfet-electrothermal-feedback width=85%}
+
+This feedback does not imply inevitable thermal runaway. Heat transfer to the surroundings can establish a stable thermal equilibrium. In Phase 2, the loss and temperature estimates will be coupled with the thermal design. A room-temperature typical resistance alone is not sufficient for the loss budget.
+
+#### CALC-025: Conditional on-resistance requirement
+
+The minimum efficiency requirement gives the total allowable loss
+
+$$
+P_{\mathrm{loss,max}}=P_o\left(\frac{1}{\eta_{\min}}-1\right).
+$$
+
+At 90% efficiency this is 13.889 W at nominal 125 W and 5.556 W at nominal 50 W. All converter losses, including the rectifier, magnetics, capacitors, switching and control supply, share that budget.
+
+For sensitivity analysis I allocate an illustrative 1 W to MOSFET conduction loss. This is 7.2% of the nominal full-load loss budget. It is not a final allocation, and the remaining losses have not yet been established.
+
+Using the conservative normal RMS sizing current of 7.13309 A from CALC-021, including the fixed-resistor voltage-tolerance corner,
+
+$$
+\boxed{R_{DS(on),hot,max}=
+\frac{P_{Q,\mathrm{cond,max}}}{I_{Q,rms,max}^2}}.
+$$
+
+Thus,
+
+$$
+R_{DS(on),hot,max}=\frac{1}{7.13309^2}
+=19.6537\ \mathrm{m}\Omega.
+$$
+
+For the illustrative hot-to-25-degree resistance ratio of 1.5,
+
+$$
+R_{DS(on),25^\circ C,max}=
+\frac{19.6537}{1.5}
+=13.1025\ \mathrm{m}\Omega.
+$$
+
+| Illustrative conduction budget (W) | Maximum hot resistance (mΩ) | Maximum 25 °C resistance at multiplier 1.5 (mΩ) |
+|---:|---:|---:|
+| 0.5 | 9.827 | 6.551 |
+| 1.0 | 19.654 | 13.102 |
+| 1.5 | 29.481 | 19.654 |
+
+![Conditional maximum on-resistance versus the allocated conduction-loss budget, with several illustrative temperature multipliers.](Figures/mosfet-resistance-budget.svg){#fig-mosfet-resistance-budget width=94%}
+
+For a 19.6537 mΩ working resistance, the nominal 24 V, 50 W conduction loss is approximately 0.147 W, or 2.65% of the nominal light-load total loss allowance. This is not an efficiency verification. The 1 W budget is compared to the nominal 125 W loss allowance, while the resistance sizing uses the more conservative fixed-resistor current corner (approximately 132.61 W).
+
+The final allowable resistance must be determined from the remaining loss allowance at every operating point, after accounting for the other losses:
+
+$$
+R_{DS(on),hot}\leq
+\min_{\mathrm{operating\ points}}
+\left(\frac{P_{\mathrm{loss,max}}-P_{\mathrm{other}}}
+{I_{Q,rms}^2}\right).
+$$
+
+This condition applies where the remaining budget is positive, with all losses evaluated consistently at that operating point; losses and junction temperature can themselves depend on the resistance. A larger die can reduce resistance but increase charge and capacitance within comparable technologies. Minimum resistance therefore does not necessarily minimize total loss. The assumed 1 W allocation and 1.5 temperature multiplier are illustrative; no MOSFET rating, drive voltage or part number is selected. The next step is switching transition loss.
+
 ## Remaining power stage design
 
-Final capacitor sizing and closed-loop transient verification, semiconductor loss calculations, voltage-stress verification, input filter and switching simulation are pending. All real component selection is deferred to a dedicated later stage.
+Final capacitor sizing and closed-loop transient verification, remaining semiconductor switching and diode loss calculations, voltage-stress verification, input filter and switching simulation are pending. All real component selection is deferred to a dedicated later stage.
 
 # Magnetics and thermal design
 
@@ -2925,6 +3082,9 @@ No current-design simulation or hardware measurement has been completed in this 
 - Panasonic, [Conductive polymer capacitor DC bias characteristics](https://industrial.panasonic.com/ww/faq/faq0006), and [Basic Knowledge of Capacitors](https://industrial.panasonic.com/ww/ds/ss/technical/b3).
 
 
+- ROHM, [MOSFET On-Resistance (RDS(on))](https://techweb.rohm.com/product/transistors-diodes/transistors/23724/), gate-drive and temperature dependence.
+- Analog Devices, [MOSFET Power Dissipation Calculation in High-Power Supply](https://www.analog.com/en/resources/technical-articles/2022/07/16/08/01/mosfet-power-dissipation-calculation-in-highpower-supply.html), conduction loss and junction temperature.
+
 # Revision history
 
 | Revision | Notes |
@@ -2953,3 +3113,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.14 draft | Added CALC-021 semiconductor current waveforms, average, RMS and peak current derivations, operating corners and five figures. |
 | 0.5.15 draft | Clarified static-to-transient voltage margin and controller-delay assumptions. Withdrew DD-004 and actual capacitor selection; retained generic CALC-020 and deferred part selection to the dedicated stage. |
 | 0.5.16 draft | Added CALC-022 blocking voltage and CALC-023 parasitic inductance and conditional voltage-margin analysis, with five explanatory figures. No part selection. |
+| 0.5.17 draft | Added CALC-024 MOSFET conduction loss and CALC-025 conditional on-resistance requirements, gate-drive and temperature discussion, and six technical figures. |
