@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.19 draft"
+subtitle: "Engineering Design Report | v0.5.20 draft"
 lang: en
 format:
   typst:
@@ -3462,6 +3462,206 @@ $$
 
 Transition-related charge controls timing, while total gate charge controls this supply-energy estimate. The 0.773 A transition-average current, 1 A illustrative plateau current, 10 ns Miller interval and 47.62 nC conditional charge budget are not final specifications. No MOSFET, driver, drive voltage or gate resistor has been selected. The next calculation considers nonlinear output capacitance and its stored energy, distinguishing output charge and output energy from gate charge and avoiding double counting with measured switching energy.
 
+### MOSFET output capacitance and energy
+
+Study references: Erickson and Maksimović, Chapter 4; Converter Circuits, switching losses; Infineon, MOSFET Output Capacitance FAQ. This section develops a generic analytical model, without selecting a part.
+
+#### Output capacitance and voltage dependence
+
+With gate-source voltage held fixed for the small-signal measurement,
+
+$$
+C_{oss}=C_{DS}+C_{GD}.
+$$
+
+![Simplified output model: an ideal switch in parallel with its output capacitance.](Figures/mosfet-coss-model.svg){#fig-coss-model width=78%}
+
+During OFF, the capacitance is charged approximately to the blocking voltage. During ON, the drain-source voltage is small. In a conventional hard-switched buck, energy previously stored in the high-side MOSFET's own output capacitance can be dissipated in its channel when it turns on.
+
+The depletion-region width generally increases with reverse voltage, reducing the associated differential capacitance. The gate-drain and drain-source capacitances vary with bias. The parallel-plate expression $C=\varepsilon A/d$ provides a useful geometric analogy but is not a complete semiconductor junction model.
+
+![Illustrative nonlinear output capacitance versus drain-source voltage. This is a hypothetical mathematical function, not measured component data.](Figures/mosfet-coss-nonlinear.svg){#fig-coss-nonlinear width=90%}
+
+#### Output charge and stored energy
+
+By the differential definition of capacitance,
+
+$$
+C(v)=\frac{dQ}{dv},\qquad dQ=C(v)dv.
+$$
+
+For a nonlinear capacitive model starting at zero voltage,
+
+$$
+\boxed{Q_{oss}(V)=\int_0^V C_{oss}(v)\,dv}.
+$$
+
+Electrical work for a charge increment is $dE=v\,dQ$. Thus,
+
+$$
+\boxed{E_{oss}(V)=\int_0^V vC_{oss}(v)\,dv}.
+$$
+
+![The area under the capacitance curve gives charge, whereas the area under voltage times capacitance gives stored energy.](Figures/mosfet-coss-integrals.svg){#fig-coss-integrals width=95%}
+
+For constant capacitance only,
+
+$$
+E=C\int_0^V v\,dv=\frac12 CV^2.
+$$
+
+Using one differential capacitance value at the final blocking voltage in this expression generally does not give the nonlinear stored energy.
+
+#### CALC-030: Illustrative nonlinear capacitance calculation
+
+I use a hypothetical mathematical curve,
+
+$$
+C_{oss}(v)=C_b+\frac{C_a}{1+v/V_0},
+$$
+
+with $C_b=200$ pF, $C_a=800$ pF and $V_0=4$ V. The curve has 1000 pF at zero voltage and 280 pF at 36 V. These are teaching assumptions, not device specifications.
+
+Integrating the capacitance,
+
+$$
+Q_{oss}(V)=\int_0^V
+\left(C_b+\frac{C_a}{1+v/V_0}\right)dv
+$$
+
+$$
+\boxed{Q_{oss}(V)=C_bV+C_aV_0\ln(1+V/V_0)}.
+$$
+
+At 36 V,
+
+$$
+Q_{oss}(36)=200\times10^{-12}(36)
++800\times10^{-12}(4)\ln(10)
+=14.5683\ \mathrm{nC}.
+$$
+
+For stored energy,
+
+$$
+E_{oss}(V)=\int_0^V
+v\left(C_b+\frac{C_a}{1+v/V_0}\right)dv.
+$$
+
+Using $v/(1+v/V_0)=V_0[1-1/(1+v/V_0)]$,
+
+$$
+\boxed{E_{oss}(V)=\frac{C_bV^2}{2}
++C_aV_0\left[V-V_0\ln(1+V/V_0)\right]}.
+$$
+
+At 36 V, the integral gives 0.215327 µJ. In contrast, using the final 280 pF differential capacitance as a constant gives
+
+$$
+E_{\mathrm{approx}}=\frac12(280\times10^{-12})(36)^2
+=0.181440\ \mu\mathrm J.
+$$
+
+![Stored energy comparison at 36 V. The endpoint-capacitance approximation underestimates the integral by about 15.74% in this hypothetical example.](Figures/mosfet-coss-energy-comparison.svg){#fig-coss-energy-comparison width=86%}
+
+#### Energy-related and charge-related effective capacitance
+
+An equivalent constant capacitance that stores the same energy is
+
+$$
+\boxed{C_{o(er)}=\frac{2E_{oss}(V)}{V^2}}.
+$$
+
+A constant capacitance that stores the same total charge is
+
+$$
+\boxed{C_{o(tr)}=\frac{Q_{oss}(V)}{V}}.
+$$
+
+The latter also gives the same charging time under constant current. It is often referred to as time-related effective output capacitance. The differential capacitance, energy-equivalent capacitance and charge-equivalent capacitance answer different physical questions. All must refer to the appropriate voltage range and bias conditions.
+
+| Definition | Illustrative value at 36 V (pF) |
+|---|---:|
+| Differential Coss | 280.00 |
+| Energy-related effective capacitance | 332.29 |
+| Charge-related effective capacitance | 404.67 |
+
+![Comparison of the three different capacitance definitions for the same hypothetical curve.](Figures/mosfet-coss-effective-values.svg){#fig-coss-effective-values width=87%}
+
+#### Hard switching and soft switching
+
+Under hard switching, the gate turn-on occurs while the MOSFET still supports substantial drain-source voltage. The stored output-capacitance energy can be dissipated through the channel. With zero-voltage switching (ZVS), a resonant or other commutation mechanism reduces drain-source voltage before the channel turns on, allowing energy redistribution and reducing this turn-on loss. ZVS does not eliminate every loss mechanism.
+
+![Conceptual hard-switching and ZVS turn-on comparison. The channel-current and voltage trajectories are illustrative.](Figures/mosfet-coss-hard-zvs.svg){#fig-coss-hard-zvs width=90%}
+
+For the present asynchronous buck operating in normal hard-switched CCM, I assume its own high-side output capacitance is charged and then discharged through the channel once per cycle. The first-order loss contribution is
+
+$$
+\boxed{P_{oss}\approx E_{oss}f_{sw}}.
+$$
+
+This is a model of the MOSFET's own stored output energy, not all capacitive commutation loss. Charging the freewheeling diode's junction capacitance, diode recovery and distributed parasitics can cause additional loss. A topology with energy recovery requires a different accounting.
+
+#### CALC-031: Illustrative output capacitance loss
+
+At 36 V and 200 kHz, using the nonlinear example from CALC-030,
+
+$$
+P_{oss}=0.215327\times10^{-6}(200000)
+=43.0654\ \mathrm{mW}.
+$$
+
+| Blocking voltage (V) | Qoss (nC) | Eoss (µJ) | Loss at 200 kHz (mW) | Loss at 210 kHz (mW) |
+|---:|---:|---:|---:|---:|
+| 24 | 11.027 | 0.109492 | 21.90 | 22.99 |
+| 36 | 14.568 | 0.215327 | 43.07 | 45.22 |
+| 36.6 | 14.736 | 0.221412 | 44.28 | 46.50 |
+
+The 36.6 V example includes the assumed 0.6 V diode forward drop.
+
+![Output capacitance power versus blocking voltage for the hypothetical nonlinear curve, at 200 and 210 kHz.](Figures/mosfet-coss-loss-voltage.svg){#fig-coss-loss-voltage width=94%}
+
+At fixed voltage and frequency, this first-order energy loss is approximately independent of load current, provided the capacitance traverses the same voltage swing and dissipative discharge occurs each cycle. Its relative importance can increase at light load as conduction and overlap losses decline.
+
+#### CALC-032: Conditional output-energy requirement
+
+For sensitivity analysis, allocate an illustrative 200 mW to the MOSFET's own output-capacitance loss. At the provisional maximum frequency of 210 kHz,
+
+$$
+\boxed{E_{oss,max}=\frac{P_{oss,\mathrm{budget}}}{f_{sw,max}}}
+=\frac{0.2}{210000}=0.952381\ \mu\mathrm J.
+$$
+
+For a blocking voltage of 36.6 V, the corresponding energy-equivalent capacitance is
+
+$$
+C_{o(er),max}=\frac{2E_{oss,max}}{36.6^2}
+=1421.93\ \mathrm{pF}.
+$$
+
+| Illustrative loss allocation (mW) | Maximum Eoss at 210 kHz (µJ) |
+|---:|---:|
+| 50 | 0.2381 |
+| 100 | 0.4762 |
+| 200 | 0.9524 |
+| 500 | 2.3810 |
+
+![Conditional output energy allowance versus switching frequency for several illustrative power budgets.](Figures/mosfet-coss-energy-budget.svg){#fig-coss-energy-budget width=94%}
+
+The allocation is not a final requirement, and the actual output capacitance model has not been selected. The 44 V survival event is not included as repetitive normal switching.
+
+#### Consistent energy accounting
+
+The earlier idealized overlap model deliberately excludes capacitive and recovery currents. In the present separated model, the main channel-loss estimate includes conduction, overlap and its own output-capacitance discharge:
+
+$$
+P_{\mathrm{channel}}\approx P_{\mathrm{cond}}+P_{\mathrm{overlap}}+P_{oss}.
+$$
+
+Additional diode-related commutation losses and other mechanisms must still be considered. Gate-drive supply energy is a separate system loss distributed among the drive resistances and output stage.
+
+Measured or simulated terminal voltage-current integrals may already include capacitive and recovery energy. Datasheet turn-on and turn-off energy values depend on the test circuit, measurement windows and device current definition. Do not add an independent Eoss term to an energy measurement that already accounts for it. A single edge's terminal energy can include stored energy rather than heat. Use a consistent full-period energy balance in periodic steady state, including the gate port where needed, or integrate an appropriate internal dissipative model. The next step is the diode forward characteristic and its conduction-loss model.
+
 ## Remaining power stage design
 
 Final capacitor sizing and closed-loop transient verification, remaining semiconductor switching and diode loss calculations, voltage-stress verification, input filter and switching simulation are pending. All real component selection is deferred to a dedicated later stage.
@@ -3508,6 +3708,9 @@ No current-design simulation or hardware measurement has been completed in this 
 
 - Nexperia, [Power MOSFET gate driver fundamentals, AN90059](https://assets.nexperia.com/documents/application-note/AN90059.pdf), Sections 2–3, gate capacitance, gate charge and driver requirements.
 
+- Infineon, [FAQ: MOSFET Output Capacitance (Coss)](https://community.infineon.com/t5/Knowledge-Base-Articles/FAQ-MOSFET-Output-Capacitance-Coss/ta-p/374758), effective capacitance and hard-switching energy.
+- [Measurement of Power Dissipation Due to Parasitic Capacitances of Power MOSFETs](https://doi.org/10.1109/ACCESS.2020.3030269), IEEE Access, 2020, capacitive energy accounting.
+
 # Revision history
 
 | Revision | Notes |
@@ -3539,3 +3742,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.17 draft | Added CALC-024 MOSFET conduction loss and CALC-025 conditional on-resistance requirements, gate-drive and temperature discussion, and six technical figures. |
 | 0.5.18 draft | Added CALC-026 switching transition energy and loss, CALC-027 conditional duration budget, and five technical figures. |
 | 0.5.19 draft | Added CALC-028 gate charge and Miller timing, CALC-029 gate supply power, and seven explanatory figures. Component selection deferred. |
+| 0.5.20 draft | Added CALC-030 nonlinear output charge and energy, CALC-031 output capacitance loss, CALC-032 conditional energy budget, and eight explanatory figures. No actual part selection. |
