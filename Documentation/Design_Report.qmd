@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.23 draft"
+subtitle: "Engineering Design Report | v0.5.24 draft"
 lang: en
 format:
   typst:
@@ -4036,6 +4036,149 @@ The first table includes the normal ideal electrical stresses and conditional vo
 
 The present results do not rule out asynchronous rectification under the hypothetical loss model. Retain the preliminary topology and frequency pending complete loss, thermal and transient verification. Actual parts remain unselected. Proceed to input current waveforms, input capacitor requirements, and input-filter sizing.
 
+## Input filter design
+
+Study references: Erickson and Maksimović, Chapter 2, steady-state converter analysis; Chapter 10, input filter design. The filter and control interaction will be revisited in the modeling phase.
+
+Requirement R07 limits the peak-to-peak current ripple at the source to 50 mA:
+
+$$
+\boxed{\Delta i_{s,pp}\leq 50\ \mathrm{mA}}.
+$$
+
+### Unfiltered input current waveform
+
+The output inductor current is continuous in CCM, but the unfiltered power-stage input current is discontinuous. During ON, the source supplies the inductor current through the high-side switch. During OFF, the inductor current circulates through the freewheeling diode and the load; the ideal input current is zero.
+
+![Unfiltered asynchronous buck current paths in the ON and OFF states.](Figures/input-current-paths.svg){#fig-input-current-paths width=92%}
+
+$$
+i_g(t)=
+\begin{cases}
+i_L(t),&0\leq t<DT_s,\\
+0,&DT_s\leq t<T_s.
+\end{cases}
+$$
+
+Here the unfiltered source and power-stage input currents are identical. Semiconductor leakage, gate-drive consumption and transient capacitive currents are neglected in this ideal CCM waveform.
+
+#### CALC-040: Average, RMS and peak-to-peak input current
+
+At nominal 36 V input and 125 W output,
+
+$$
+D=\frac{14}{36}=0.38889,\qquad
+I_L=\frac{125}{14}=8.92857\ \mathrm A.
+$$
+
+For 33 µH and 200 kHz, the peak-to-peak inductor ripple is 1.29630 A. The ideal input current starts at 8.28042 A when the switch turns on, rises to 9.57672 A and drops to zero when it turns off.
+
+![Inductor current and unfiltered input current over two switching periods at nominal 36 V and 125 W.](Figures/unfiltered-input-current.svg){#fig-unfiltered-input-current width=92%}
+
+Averaging the ON interval over the whole period gives
+
+$$
+I_{g,avg}=\frac{1}{T_s}\int_0^{DT_s}i_L(t)\,dt
+=\boxed{DI_L}.
+$$
+
+The mean inductor current during ON is the same as the cycle-average inductor current for the ideal triangular CCM waveform. This also follows from ideal power balance:
+
+$$
+I_{g,avg}=\frac{P_o}{V_g}=\frac{125}{36}=3.47222\ \mathrm A.
+$$
+
+The unfiltered input current equals the MOSFET current. Using the RMS derivation in CALC-021,
+
+$$
+\boxed{I_{g,rms}=\sqrt{D\left(I_L^2+
+\frac{\Delta i_{L,pp}^2}{12}\right)}}.
+$$
+
+Since the minimum unfiltered input current is zero,
+
+$$
+\boxed{\Delta i_{g,pp}=I_{L,max}=I_L+\frac{\Delta i_{L,pp}}{2}}.
+$$
+
+| Input (V) | Load (W) | Average (A) | RMS (A) | Peak-to-peak (A) |
+|---:|---:|---:|---:|---:|
+| 24 | 50 | 2.083 | 2.735 | 4.013 |
+| 24 | 125 | 5.208 | 6.822 | 9.370 |
+| 36 | 50 | 1.389 | 2.239 | 4.220 |
+| 36 | 125 | 3.472 | 5.573 | 9.577 |
+
+At nominal 36 V and full load the unfiltered ripple is approximately 192 times the permitted source ripple. This ratio describes the entire time-domain waveform, not the required transfer-function attenuation at one frequency. The current contains multiple harmonics.
+
+### Physical role of the input LC filter
+
+![Input LC filter and current references. The source current and the pulsed buck input current are distinct.](Figures/input-lc-filter-current-path.svg){#fig-input-lc-filter-current-path width=92%}
+
+The series filter inductor limits rapid changes in source current. The shunt capacitor provides the local pulsed current required by the buck switching stage. Define $i_s$ as the source current, $i_b$ as the buck-stage input current, and $i_{C_f}$ as the capacitor current positive into its upper terminal.
+
+$$
+\boxed{i_s=i_b+i_{C_f}}.
+$$
+
+When the MOSFET turns on, the inductor current cannot change immediately and the capacitor supplies the additional current. During OFF, the source current recharges the capacitor. In periodic steady state the average capacitor current is zero, so the ideal average source current equals the average buck input current.
+
+![Conceptual pulsed power-stage input current and smoother source current. The source ripple is illustrative, not a calculated or verified result.](Figures/input-filter-current-concept.svg){#fig-input-filter-current-concept width=90%}
+
+The 50 mA peak-to-peak requirement applies to the source current, not the local MOSFET current. Filter component values and damping are not yet determined.
+
+### CALC-041: Input current harmonics and preliminary attenuation reference
+
+For an initial frequency-domain calculation, neglect the inductor ripple within the ON interval and approximate the buck input current as a rectangular pulse of height $I_L$, duration $DT_s$ and period $T_s$. The switching angular frequency is $\omega_s=2\pi f_{sw}$. For a nonzero integer harmonic index $n$, the complex Fourier coefficient is
+
+$$
+c_n=\frac{1}{T_s}
+\int_0^{DT_s}I_L e^{-jn\omega_st}\,dt.
+$$
+
+Integration gives
+
+$$
+c_n=I_L\frac{1-e^{-j2\pi nD}}{j2\pi n}.
+$$
+
+The real sinusoidal harmonic has peak amplitude $A_n=2|c_n|$:
+
+$$
+\boxed{A_n=\frac{2I_L}{n\pi}|\sin(n\pi D)|}.
+$$
+
+For the fundamental,
+
+$$
+A_1=\frac{2I_L}{\pi}\sin(\pi D).
+$$
+
+At 36 V and nominal 125 W,
+
+$$
+A_1=\frac{2(8.92857)}{\pi}\sin(\pi\cdot0.38889)
+=5.34131\ \mathrm A.
+$$
+
+The fundamental by itself has a peak-to-peak amplitude of 10.6826 A. Its peak-to-peak amplitude can exceed that of the original pulse because the other harmonics also contribute to the reconstructed waveform.
+
+![First eight switching harmonics for the approximate rectangular input current at 24 V and 36 V, both at nominal 125 W and 200 kHz. DC is excluded.](Figures/input-current-harmonics.svg){#fig-input-current-harmonics width=95%}
+
+As a preliminary single-harmonic reference, if the entire 50 mA peak-to-peak allowance were assigned to the fundamental, the current transfer magnitude would need to satisfy
+
+$$
+|H(j\omega_s)|\leq\frac{0.05}{2A_1}.
+$$
+
+The corresponding attenuation is $20\log_{10}(2A_1/0.05)$ in dB.
+
+| Nominal full-load input (V) | Fundamental peak-to-peak (A) | Reference attenuation (dB) |
+|---:|---:|---:|
+| 24 | 10.981 | 46.83 |
+| 36 | 10.683 | 46.59 |
+
+Approximately 47 dB at 200 kHz is an initial fundamental-only reference, not a sufficient condition for the total ripple specification. Higher harmonics, frequency tolerance, the finite input-current slope, nonideal components and filter resonance must be included in later calculations. The final check uses the complete source-current waveform. No filter components are selected here. The next step determines the shunt input capacitor ripple current and voltage ripple before choosing preliminary LC values.
+
 ## Remaining power stage design
 
 Final capacitor sizing, closed-loop transient verification, complete loss and voltage-stress verification, input filter and switching simulation are pending. Preliminary semiconductor analytical requirements are complete. All real component selection is deferred to a dedicated later stage.
@@ -4122,3 +4265,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.21 draft | Added CALC-033 diode conduction loss, CALC-034 conditional forward characteristic, and three figures. Kept the discussion focused on electrical sizing. |
 | 0.5.22 draft | Added CALC-035 diode recovery, CALC-036 junction-capacitance energy, CALC-037 conditional charge allowance, and four figures. |
 | 0.5.23 draft | Added CALC-038 combined semiconductor and gate-drive loss model, CALC-039 partial efficiency and remaining loss allowance, preliminary electrical requirement register and two figures. Closed preliminary semiconductor analysis. |
+| 0.5.24 draft | Began input filter design: CALC-040 unfiltered input current and CALC-041 harmonic attenuation reference, with five figures. Filter component sizing remains open. |
