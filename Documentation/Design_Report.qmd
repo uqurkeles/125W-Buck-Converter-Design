@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.24 draft"
+subtitle: "Engineering Design Report | v0.5.25 draft"
 lang: en
 format:
   typst:
@@ -4179,6 +4179,143 @@ The corresponding attenuation is $20\log_{10}(2A_1/0.05)$ in dB.
 
 Approximately 47 dB at 200 kHz is an initial fundamental-only reference, not a sufficient condition for the total ripple specification. Higher harmonics, frequency tolerance, the finite input-current slope, nonideal components and filter resonance must be included in later calculations. The final check uses the complete source-current waveform. No filter components are selected here. The next step determines the shunt input capacitor ripple current and voltage ripple before choosing preliminary LC values.
 
+### Input capacitor sizing
+
+Study references: Erickson and Maksimović, Chapters 2 and 10. The input capacitor is the shunt element of the preliminary LC input filter. The following calculations assume a nearly constant source current over a switching period; the actual source ripple and capacitor stress must be checked after the filter is designed.
+
+#### Capacitor current
+
+From the current references defined earlier,
+
+$$
+i_{C_f}=i_s-i_b.
+$$
+
+Approximating the source current as its ideal mean, $i_s\approx DI_L$, gives $i_{C_f}=DI_L-i_L(t)$ during ON and $i_{C_f}=DI_L$ during OFF. Neglecting output inductor ripple for the first illustration,
+
+$$
+i_{C_f}(t)\approx
+\begin{cases}
+-(1-D)I_L,&0\leq t<DT_s,\\
+DI_L,&DT_s\leq t<T_s.
+\end{cases}
+$$
+
+![Source, buck input and shunt capacitor current waveforms at 36 V and 125 W. Rectangular approximation; source current held constant.](Figures/input-capacitor-current.svg){#fig-input-capacitor-current width=92%}
+
+The capacitor discharges during ON and charges during OFF. Unlike the output capacitor, which carries the output inductor ripple in ideal CCM, the input capacitor carries a large switching-current component.
+
+#### CALC-042: Input capacitor RMS current
+
+The mean square of the rectangular approximation is
+
+$$
+I_{C_f,rms}^2=
+D(1-D)^2I_L^2+(1-D)D^2I_L^2
+=I_L^2D(1-D).
+$$
+
+Thus,
+
+$$
+\boxed{I_{C_f,rms}=I_L\sqrt{D(1-D)}}.
+$$
+
+For the triangular inductor ripple, use the variance of buck input current, since the source current is assumed constant and equal to its mean:
+
+$$
+I_{C_f,rms}^2=I_{b,rms}^2-I_{b,avg}^2
+=D\left(I_L^2+\frac{\Delta i_{L,pp}^2}{12}\right)-D^2I_L^2.
+$$
+
+$$
+\boxed{I_{C_f,rms}=\sqrt{I_L^2D(1-D)+
+\frac{D\Delta i_{L,pp}^2}{12}}}.
+$$
+
+At fixed mean load current and neglecting ripple, differentiation of $D(1-D)$ gives $1-2D=0$ and a maximum at $D=0.5$. For 14 V nominal output this corresponds to 28 V input, inside the specified operating range.
+
+![Input capacitor RMS current versus duty cycle at 125 W, neglecting output inductor ripple. The shaded region covers the nominal normal input-voltage range.](Figures/input-capacitor-rms-duty.svg){#fig-input-capacitor-rms-duty width=90%}
+
+With ripple included, the nominal results are
+
+| Input (V) | RMS current at 50 W (A) | RMS current at 125 W (A) |
+|---:|---:|---:|
+| 24 | 1.771 | 4.406 |
+| 28 | 1.799 | 4.470 |
+| 36 | 1.757 | 4.359 |
+
+Using the fixed minimum nominal load resistance of 1.568 ohm, static output voltage up to 14.42 V, effective inductance down to 26.4 µH and frequency down to 190 kHz, a numerical input-voltage sweep gives about 4.608 A RMS near 28.9 V input. This includes triangular inductor ripple and assumes a constant source current. A conservative independent-extrema estimate is obtained using $D(1-D)\leq 0.25$, $D\leq14.42/24$, and the earlier maximum ripple 1.723283 A:
+
+$$
+I_{C_f,rms}\leq\sqrt{\frac{9.19643^2}{4}
++\frac{(14.42/24)(1.723283)^2}{12}}\approx4.615\ \mathrm A.
+$$
+
+With an illustrative 25% margin, a rounded 5.8 A RMS screening target is retained for the total capacitor bank. This is not an individual capacitor rating or final bank configuration. The source-current approximation, frequency-dependent current sharing and thermal limits remain to be verified.
+
+#### CALC-043: Charge balance and effective capacitance
+
+From $i_C=C\,dv_C/dt$, the capacitor discharges during ON by
+
+$$
+\Delta Q_f=(1-D)I_LDT_s
+=\frac{I_LD(1-D)}{f_{sw}}.
+$$
+
+The triangular ripple has zero mean over the ON interval, so this charge result remains valid when it is included, provided the capacitor current stays negative throughout ON and the source current is constant. The ideal capacitive ripple is therefore
+
+$$
+\boxed{\Delta v_{C_f,pp}=\frac{I_LD(1-D)}{C_ff_{sw}}}.
+$$
+
+![Ideal rectangular capacitor current and triangular capacitor voltage for duty ratio 0.5. With output inductor ripple included, the voltage slope during ON is not constant.](Figures/input-capacitor-voltage-charge.svg){#fig-input-capacitor-voltage-charge width=90%}
+
+R07 specifies source-current ripple rather than a separate local input-voltage ripple limit. For preliminary sizing I allocate 200 mV peak-to-peak to the capacitive contribution and 100 mV to ESR, for a conservative 300 mV sum excluding ESL, switching spikes and low-frequency transients. This is an internal design assumption, not an MIT requirement.
+
+Using maximum mean current, minimum frequency and maximum $D(1-D)$,
+
+$$
+C_{f,eff,min}=
+\frac{(14.42/1.568)(0.25)}{190000(0.2)}
+=\boxed{60.5028\ \mu\mathrm F}.
+$$
+
+This is effective capacitance at the operating bias, temperature and tolerance. The sizing point for the capacitive charge excursion is 28.84 V input at 14.42 V output. An illustrative 68 µF effective capacitance gives 177.95 mV capacitive ripple at that point, not a final capacitor or bank selection.
+
+#### CALC-044: ESR and preliminary electrical requirements
+
+With the source current nearly constant, the capacitor current changes by the buck input-current step at each switching edge. Its maximum ideal peak-to-peak excursion is the maximum inductor peak current from CALC-021, 10.05807 A. In the constant ESR model,
+
+$$
+\Delta v_{ESR,pp}\approx R_{ESR}\Delta i_{C_f,pp}.
+$$
+
+For the provisional 100 mV allowance,
+
+$$
+R_{ESR,max}=\frac{0.1}{10.05807}
+=\boxed{9.9423\ \mathrm{m}\Omega}.
+$$
+
+The sum of capacitive and ESR peak-to-peak contributions is conservative; their extrema need not coincide. At 4.608 A RMS and 9.9423 mΩ constant ESR, illustrative dissipation is approximately 0.211 W:
+
+$$
+P_{ESR}\approx I_{C_f,rms}^2R_{ESR}.
+$$
+
+The real capacitor network impedance and frequency-dependent losses require subsequent verification. Low ESL and a short local commutation path are needed; no numerical ESL requirement is assigned here. The capacitor must tolerate the normal rail voltage and the local voltage during the 44 V input survival event, including possible filter overshoot. A final voltage rating cannot be established until that transient is evaluated.
+
+| Preliminary quantity | Value |
+|---|---:|
+| Calculated RMS current near worst input | 4.608 A |
+| Rounded RMS screening target with margin | 5.8 A |
+| Minimum effective capacitance | 60.50 µF |
+| Conditional maximum equivalent ESR | 9.94 mΩ |
+| Internal capacitive plus ESR ripple allocation | 300 mV pp |
+
+These targets are conditional on the nearly constant source current approximation and the internal voltage-ripple allocation. They do not prove compliance with the 50 mA source-current ripple requirement. The next step sizes the LC product and evaluates the input filter attenuation, resonance and damping. No actual component or bank configuration is selected.
+
 ## Remaining power stage design
 
 Final capacitor sizing, closed-loop transient verification, complete loss and voltage-stress verification, input filter and switching simulation are pending. Preliminary semiconductor analytical requirements are complete. All real component selection is deferred to a dedicated later stage.
@@ -4266,3 +4403,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.22 draft | Added CALC-035 diode recovery, CALC-036 junction-capacitance energy, CALC-037 conditional charge allowance, and four figures. |
 | 0.5.23 draft | Added CALC-038 combined semiconductor and gate-drive loss model, CALC-039 partial efficiency and remaining loss allowance, preliminary electrical requirement register and two figures. Closed preliminary semiconductor analysis. |
 | 0.5.24 draft | Began input filter design: CALC-040 unfiltered input current and CALC-041 harmonic attenuation reference, with five figures. Filter component sizing remains open. |
+| 0.5.25 draft | Added CALC-042 input capacitor RMS stress, CALC-043 effective capacitance, CALC-044 ESR and preliminary electrical requirements; three figures. |
