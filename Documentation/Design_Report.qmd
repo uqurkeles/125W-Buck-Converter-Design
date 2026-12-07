@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.28 draft"
+subtitle: "Engineering Design Report | v0.5.29 draft"
 lang: en
 format:
   typst:
@@ -4850,9 +4850,83 @@ No actual component, winding or bank configuration has been selected. The provis
 
 Preliminary Phase 1 analytical sizing is now complete. Proceed to Section 1.9, switching simulation, using generic electrical models and clearly separating calculated from simulated results. The final design and requirement verification remain open.
 
+## Switching simulation
+
+Study references: Erickson and Maksimović, Chapter 2, steady-state converter analysis. The simulations start with a near-ideal asynchronous buck. The input filter, nonideal component models and parameter sweeps will be introduced in separate steps so their effects can be distinguished. No result from the archived controller-based design is used as evidence for this design.
+
+### SIM-001: Near-ideal buck model and simulation setup
+
+The source file is [SIM-001_Ideal_Buck.cir](../LTspice/01_Ideal_Buck/SIM-001_Ideal_Buck.cir). It is a standalone LTspice netlist using built-in model types, without external libraries. A corresponding editable schematic, SIM-001_Ideal_Buck.asc, will be drawn and saved in the same directory by the designer. The netlist is prepared but has not been executed in LTspice. The schematic and waveform verification remain pending.
+
+![Near-ideal asynchronous buck circuit, without the input filter. The separately driven voltage-controlled switch is a simplified model of the high-side switch.](Figures/sim001-ideal-buck-circuit.svg){#fig-sim001-circuit width=94%}
+
+| Simulation parameter | Reference value |
+|---|---:|
+| Input voltage | 36 V |
+| Nominal output voltage | 14 V |
+| Nominal output power | 125 W |
+| Load resistance | 1.568 Ω |
+| Output inductance | 33 µH |
+| Effective output capacitance | 68 µF, illustrative |
+| Switching frequency | 200 kHz |
+| Switch ON resistance | 1 mΩ, numerical near-ideal model |
+| Diode ON resistance | 1 mΩ, numerical near-ideal model |
+| Switch and diode OFF resistance | 1 GΩ |
+| Diode forward-voltage intercept | 0 V |
+
+The 68 µF is an effective output capacitance used for this simulation, not a selected capacitor or a final bank value. The 1 mΩ conduction resistances and finite OFF resistances are numerical near-ideal approximations, not manufacturer part specifications. The output inductor and capacitor series resistances are explicitly set to zero to isolate the ideal CCM behavior.
+
+The reference open-loop duty ratio and switching period are
+
+$$
+D=\frac{14}{36}=0.388889,\qquad T_s=\frac{1}{200000}=5\ \mu\mathrm s.
+$$
+
+$$
+t_{on}=DT_s=1.94444\ \mu\mathrm s,\qquad
+t_{off}=(1-D)T_s=3.05556\ \mu\mathrm s.
+$$
+
+The switch is driven by a 0 to 1 V behavioral PWM stimulus with 1 ns rise and fall times and a 0.5 V switch threshold. The pulse plateau duration is reduced by 1 ns to preserve the threshold-to-threshold ON duration. These are numerical control-signal parameters, not the actual high-side gate drive voltage or switching overlap times. The diode anode is grounded and its cathode connects to SW.
+
+The transient analysis runs for 5 ms with a maximum timestep of 20 ns. The final 100 µs (20 nominal switching periods) is the initial measurement window; periodic steady state must be confirmed from the waveforms and by extending the run if necessary. Waveform compression is disabled for ripple measurements. The ordinary DC operating point precedes the transient analysis. No startup behavior or surge survival claim is made by this reference run.
+
+The ideal analytical targets, using CALC-003, CALC-004 and the prior ripple equations, are
+
+$$
+I_L=\frac{14}{1.568}=8.92857\ \mathrm A,
+\qquad
+\Delta i_{L,pp}=
+\frac{14(1-D)}{(33\times10^{-6})(200000)}
+=1.29630\ \mathrm A.
+$$
+
+$$
+\Delta v_{o,pp}\approx
+\frac{\Delta i_{L,pp}}{8f_{sw}C_o}
+=\frac{1.29630}{8(200000)(68\times10^{-6})}
+=11.9145\ \mathrm{mV}.
+$$
+
+| Quantity | Analytical reference | LTspice result |
+|---|---:|---|
+| Average output voltage (V) | 14.000 | Pending |
+| Average inductor current (A) | 8.929 | Pending |
+| Minimum inductor current (A) | 8.280 | Pending |
+| Maximum inductor current (A) | 9.577 | Pending |
+| Inductor current ripple (A pp) | 1.296 | Pending |
+| Capacitive output ripple (mV pp) | 11.91 | Pending |
+| Output capacitor RMS current (A) | 0.374 | Pending |
+| Average unfiltered input current (A) | 3.472 | Pending |
+| Unfiltered input current ripple (A pp) | 9.577 | Pending |
+
+Small differences from the ideal references are expected because of the finite conduction resistance, finite OFF resistance and finite timestep. For the first verification, inspect V(OUT), I(L1), V(SW), I(C1), and -I(VIN). LTspice uses the passive sign convention for current through the input voltage source, so the delivered source current is -I(VIN). The measurement named Ivin_avg in the SPICE log will be negative; negate that result for comparison with the positive delivered-current target. Peak-to-peak values are unchanged by sign reversal.
+
+The simulation directory contains the netlist and run instructions. Generated raw data and logs are ignored in Git; relevant measurement summaries and exported figures will be retained separately. The designer will create the editable schematic and execute the reference simulation before completing this roadmap item. The next step is waveform and measurement validation; do not mark this simulation as completed until the results are reviewed.
+
 ## Remaining power stage design
 
-Preliminary Phase 1 analytical sizing, including the input filter, is complete. Generic switching simulation is the next step. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
+Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 reference netlist is prepared; schematic construction, execution and waveform verification are the next steps. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
 
 # Magnetics and thermal design
 
@@ -4941,3 +5015,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.26 draft | Added CALC-045 ideal LC sizing, CALC-046 ESR-inclusive harmonic ripple bound, provisional 10 µH filter inductance, and four figures. Resonance, damping and verification remain open. |
 | 0.5.27 draft | Added CALC-047 RC damping sizing, CALC-048 frequency response and revised harmonic bound, CALC-049 damping loss and transient energy, preliminary impedance comparison, and three figures. |
 | 0.5.28 draft | Added CALC-050 filter inductor current, CALC-051 DCR requirement, CALC-052 partial filter loss, CALC-053 updated loss allowance, preliminary filter requirement register and four figures. Closed preliminary Phase 1 analytical sizing. |
+| 0.5.29 draft | Prepared SIM-001 near-ideal buck reference netlist, simulation directory, circuit diagram, and analytical comparison table. LTspice execution remains pending. |

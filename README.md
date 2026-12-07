@@ -18,9 +18,9 @@ I started this project to put the power electronics theory I have been studying 
 
 ## Current status
 
-The operating limits, preliminary topology comparison and ideal steady-state analysis are complete. I am starting with an asynchronous buck converter to keep the gate drive simpler. This choice is provisional until the loss and thermal calculations are complete. Switching frequency and component values have not been finalized.
+Preliminary Phase 1 analytical sizing is complete. I am starting with an asynchronous buck converter to keep the gate drive simpler. This choice is provisional until complete loss, thermal and transient verification.
 
-The preliminary working frequency and inductance are 200 kHz and 33 µH. Capacitor requirements and semiconductor current stresses have been calculated. Actual part selection is deferred until the dedicated component-selection stage. The next step is semiconductor voltage stress.
+The provisional switching frequency is 200 kHz, output inductance is 33 µH, and input filter inductance is 10 µH. The first generic switching netlist is prepared in LTspice/01_Ideal_Buck. Schematic construction, simulation execution and verification are pending. Actual component selection remains deferred.
 
 ## Project files
 
