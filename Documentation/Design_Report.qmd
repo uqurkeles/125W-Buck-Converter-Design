@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.26 draft"
+subtitle: "Engineering Design Report | v0.5.27 draft"
 lang: en
 format:
   typst:
@@ -4501,6 +4501,200 @@ For subsequent damping and simulation calculations, use 10 µH nominal filter in
 
 At the conservative 8 µH / 60.5028 µF corner, the model gives 44.31 mA peak-to-peak harmonic ripple upper bound and 54.96 dB fundamental attenuation at 190 kHz. The conditional headroom is 5.69 mA. The corresponding LC natural frequency is 7.234 kHz; for the illustrative 10 µH / 68 µF reference it is 6.103 kHz. The resonance and converter input impedance must be addressed before committing to a final filter design. No physical component is selected and R07 remains unverified.
 
+### Input filter resonance and damping
+
+Study references: Erickson and Maksimović, Chapter 10, input filter design. This step sizes a provisional passive damping branch. Detailed converter input-impedance and control-loop interaction are deferred to Phase 3.
+
+#### Physical origin of resonance
+
+The inductor and capacitor store magnetic and electric energy respectively:
+
+$$
+E_L=\frac12L_fi_L^2,\qquad E_C=\frac12C_fv_C^2.
+$$
+
+In an ideal LC natural oscillation the energy transfers between the two fields without dissipation.
+
+![Normalized energy exchange in a lossless LC natural oscillation. The waveforms refer to oscillatory components, not total DC-biased stored energy.](Figures/input-lc-energy-exchange.svg){#fig-input-lc-energy-exchange width=90%}
+
+Input-voltage changes, startup and load disturbances can excite this oscillation. At the reference $L_f=10$ µH and $C_f=68$ µF,
+
+$$
+f_0=\frac{1}{2\pi\sqrt{L_fC_f}}=6.1033\ \mathrm{kHz}.
+$$
+
+The natural resonance is unrelated to the nominal 200 kHz switching frequency. Dissipation is needed to reduce its amplitude.
+
+#### Damping topology
+
+A resistor in series with the input inductor dissipates DC conduction power. A resistor directly across the filter capacitor dissipates continuous power at the input voltage. A series RC branch in parallel with the main capacitor instead blocks DC after charging, while providing a dissipative path for AC disturbances.
+
+![Provisional input filter with an additional series RC damping branch in parallel with the main capacitor.](Figures/input-filter-rc-damping.svg){#fig-input-filter-rc-damping width=92%}
+
+#### CALC-047: Preliminary damping branch sizing
+
+At the undamped natural angular frequency, the magnitude of the inductor and capacitor reactances is the characteristic impedance:
+
+$$
+\omega_0L_f=\frac{1}{\omega_0C_f}
+=\boxed{Z_0=\sqrt{\frac{L_f}{C_f}}}.
+$$
+
+At the reference values,
+
+$$
+Z_0=\sqrt{\frac{10\times10^{-6}}{68\times10^{-6}}}
+=0.383482\ \Omega.
+$$
+
+Use this impedance as a starting scale for the damping resistance, not as a universal optimum. With an ideal main capacitor and a series damping branch,
+
+$$
+Y_f(s)=sC_f+\frac{sC_d}{1+sR_dC_d}.
+$$
+
+The source-current transfer for a prescribed buck input current becomes
+
+$$
+H(s)=\frac{1}{1+sL_fY_f(s)}
+$$
+
+$$
+\boxed{H(s)=
+\frac{1+sR_dC_d}
+{1+sR_dC_d+s^2L_f(C_f+C_d)+s^3L_fC_fR_dC_d}}.
+$$
+
+This is a third-order system. A numerical frequency sweep of the ideal-capacitor model with $R_d=Z_0$ and the reference $L_f,C_f$ gives
+
+| Effective Cd/Cf | Effective Cd (µF) | Peak current-transfer gain (dB) |
+|---:|---:|---:|
+| 1 | 68 | 11.06 |
+| 2 | 136 | 6.27 |
+| 4 | 272 | 3.53 |
+| 6 | 408 | 2.63 |
+
+The larger damping capacitance reduces the peak in this comparison, but requires greater capacitor volume and stores more startup energy. Use the following provisional electrical reference for subsequent calculations:
+
+$$
+\boxed{R_d=0.38\ \Omega,\qquad C_d=272\ \mu\mathrm F}.
+$$
+
+The resistance is the total effective series damping resistance, including any relevant capacitor ESR; the capacitance is effective at bias and temperature. No resistor, capacitor, bank or manufacturer part is selected. Damping component tolerances and losses will need verification.
+
+#### CALC-048: Damped frequency response and ripple bound
+
+Including the main capacitor ESR, the total shunt admittance is
+
+$$
+Y_f(s)=\frac{1}{R_{ESR}+1/(sC_f)}
++\frac{1}{R_d+1/(sC_d)}.
+$$
+
+Evaluate $H=1/(1+sL_fY_f)$ numerically over 100 Hz to 1 MHz with 10 µH, 68 µF, 9.9423 mΩ main ESR, and the provisional damping branch.
+
+![Current transfer before and after adding the damping branch. The vertical marker is the 190 kHz minimum switching frequency.](Figures/input-filter-damped-response.svg){#fig-input-filter-damped-response width=94%}
+
+| Quantity | Without RC branch | With RC branch |
+|---|---:|---:|
+| Peak current-transfer magnitude | 38.59 | 1.49 |
+| Peak gain (dB) | 31.73 | 3.47 |
+| Peak frequency (kHz) | 6.10 | 3.55 |
+
+The maximum gain magnitude falls by about a factor of 26. This is a numerical analytical response, not a switching simulation or a measurement.
+
+To check switching-harmonic attenuation with the additional branch, let $Z_c=R_{ESR}+1/(sC_f)$ and $Z_d=R_d+1/(sC_d)$. Their parallel impedance is $Z_p=Z_c\parallel Z_d$. Since both branch admittances have nonnegative real and imaginary parts at positive frequency, adding the branch cannot reduce the magnitude of the total admittance. Therefore $|Z_p|\leq|Z_c|$.
+
+The current-divider relation and reverse triangle inequality give, when $\omega L_f>|Z_c|$,
+
+$$
+|H(j\omega)|=\frac{|Z_p|}{|j\omega L_f+Z_p|}
+\leq\frac{|Z_c|}{\omega L_f-|Z_c|}.
+$$
+
+For harmonic $n$, use $|Z_c|\leq R_{ESR}+1/(n\omega_s C_f)$, and reuse $x=\omega_s^2L_fC_f$ and $y=\omega_sR_{ESR}C_f$ from CALC-046. Then, for $x>1+y$,
+
+$$
+|H(jn\omega_s)|\leq
+\frac{1+ny}{n^2x-1-ny}
+\leq\frac{1+ny}{n^2(x-1-y)}.
+$$
+
+Combining this with the earlier bound on the harmonic amplitudes gives
+
+$$
+\boxed{\Delta i_{s,pp}\leq
+\frac{4I_{L,pk}(1.202057+1.644934y)}
+{\pi(x-1-y)}}.
+$$
+
+Using 8 µH minimum effective inductance, 60.5028 µF minimum capacitance, 9.9423 mΩ maximum ESR, 190 kHz minimum switching frequency and 10.05807 A maximum ideal inductor peak current gives $x=689.8149$, $y=0.71812$ and
+
+$$
+\Delta i_{s,pp}\leq44.3564\ \mathrm{mA}.
+$$
+
+This more general bound is slightly above the undamped model's 44.31 mA bound, but remains below 50 mA under the stated simplified assumptions. It applies to the forced switching-harmonic response of the passive RC filter model. It does not include ESL, source impedance, winding parasitics, recovery current or free oscillations, and does not prove R07 compliance. The small difference is due to the more conservative inequality, not a prediction of increased actual ripple.
+
+#### CALC-049: Damping resistor loss and transient energy
+
+The damping capacitor blocks DC after charging. In steady state the resistive loss is
+
+$$
+P_{R_d}=I_{d,rms}^2R_d.
+$$
+
+If the earlier internal local voltage ripple allowance of 300 mV peak-to-peak is met, the AC RMS voltage is at most 150 mV (the variance of a bounded waveform cannot exceed one-quarter of its squared range). Since the magnitude of the series RC impedance is at least $R_d$ at each frequency,
+
+$$
+I_{d,rms}\leq\frac{0.15}{0.38}=0.39474\ \mathrm A,
+$$
+
+$$
+\boxed{P_{R_d}\leq\frac{0.15^2}{0.38}
+=59.21\ \mathrm{mW}}.
+$$
+
+This is a conditional upper bound for total effective damping resistance under the steady-state local ripple assumption. It is not an established resistor power rating. Startup and input changes impose additional transient stresses. The damping capacitor's stored energy at a given voltage is
+
+$$
+E_{C_d}=\frac12 C_dV_g^2.
+$$
+
+| Capacitor voltage (V) | Stored energy (mJ) |
+|---:|---:|
+| 24 | 78.34 |
+| 36 | 176.26 |
+| 44 | 263.30 |
+
+These are illustrative constant-capacitance stored energies, not the energy guaranteed to dissipate in the damping resistor. Actual charging current, voltage overshoot, pulse dissipation and capacitor voltage rating must be evaluated. The 44 V event is a survival requirement, not a normal operating point.
+
+#### Preliminary filter and converter interaction
+
+At frequencies where an ideal regulator maintains constant input power, $I_g=P_{in}/V_g$. Its incremental input resistance is then negative:
+
+$$
+\frac{dI_g}{dV_g}=-\frac{P_{in}}{V_g^2},
+\qquad
+\boxed{r_{in}=-\frac{V_g^2}{P_{in}}}.
+$$
+
+At 24 V and 125 W output with an assumed efficiency of 90%,
+
+$$
+r_{in}=-\frac{24^2}{125/0.9}=-4.1472\ \Omega.
+$$
+
+With the ideal source AC-grounded, the passive filter output impedance is
+
+$$
+Z_{out,f}(s)=sL_f\parallel Z_p=sL_fH(s).
+$$
+
+The same frequency sweep gives a maximum magnitude of about 0.405 Ω at 5.05 kHz for the damped reference model. The separation from the simplified constant-power resistance is a favorable initial indication, not a stability proof. A controlled converter's actual input impedance depends on frequency, load and loop dynamics. The impedance-ratio and closed-loop analyses are deferred to Phase 3.
+
+The provisional 10 µH filter inductance, 60.50 µF minimum main effective capacitance, and 0.38 Ω / 272 µF reference damping branch are retained for the next filter-loss and stress calculation. No physical parts have been selected. R07, input surge survival and stability remain unverified.
+
 ## Remaining power stage design
 
 Final capacitor sizing, closed-loop transient verification, complete loss and voltage-stress verification, input filter and switching simulation are pending. Preliminary semiconductor analytical requirements are complete. All real component selection is deferred to a dedicated later stage.
@@ -4590,3 +4784,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.24 draft | Began input filter design: CALC-040 unfiltered input current and CALC-041 harmonic attenuation reference, with five figures. Filter component sizing remains open. |
 | 0.5.25 draft | Added CALC-042 input capacitor RMS stress, CALC-043 effective capacitance, CALC-044 ESR and preliminary electrical requirements; three figures. |
 | 0.5.26 draft | Added CALC-045 ideal LC sizing, CALC-046 ESR-inclusive harmonic ripple bound, provisional 10 µH filter inductance, and four figures. Resonance, damping and verification remain open. |
+| 0.5.27 draft | Added CALC-047 RC damping sizing, CALC-048 frequency response and revised harmonic bound, CALC-049 damping loss and transient energy, preliminary impedance comparison, and three figures. |
