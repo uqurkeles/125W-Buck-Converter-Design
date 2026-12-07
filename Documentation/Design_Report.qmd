@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.25 draft"
+subtitle: "Engineering Design Report | v0.5.26 draft"
 lang: en
 format:
   typst:
@@ -4316,6 +4316,191 @@ The real capacitor network impedance and frequency-dependent losses require subs
 
 These targets are conditional on the nearly constant source current approximation and the internal voltage-ripple allocation. They do not prove compliance with the 50 mA source-current ripple requirement. The next step sizes the LC product and evaluates the input filter attenuation, resonance and damping. No actual component or bank configuration is selected.
 
+### LC filter sizing
+
+Study references: Erickson and Maksimović, Chapter 10, input filter design. The preceding calculations give a minimum effective shunt capacitance of 60.5028 µF, maximum equivalent ESR of 9.9423 mΩ and a preliminary bank RMS screening target of 5.8 A. Here I size the series filter inductance to reduce the source-current ripple to 50 mA peak-to-peak under a simplified harmonic model.
+
+#### Current transfer function
+
+![AC equivalent circuit with an ideal AC-grounded source, series filter inductance, shunt capacitance and prescribed buck input current.](Figures/input-filter-ac-equivalent.svg){#fig-input-filter-ac-equivalent width=90%}
+
+With an ideal stiff source, the source-voltage perturbation is zero. Kirchhoff's current law and the inductor voltage relation give
+
+$$
+I_s(s)=I_b(s)+sC_fV_f(s),
+\qquad V_f(s)=-sL_fI_s(s).
+$$
+
+Substituting and rearranging,
+
+$$
+I_s(s)(1+s^2L_fC_f)=I_b(s)
+$$
+
+$$
+\boxed{H(s)=\frac{I_s(s)}{I_b(s)}
+=\frac{1}{1+s^2L_fC_f}}.
+$$
+
+This is the current transfer from the prescribed switching-current load to the source, not the voltage transfer of a regulated converter. At angular frequency $\omega$,
+
+$$
+H(j\omega)=\frac{1}{1-\omega^2L_fC_f},
+\qquad
+f_0=\frac{1}{2\pi\sqrt{L_fC_f}}.
+$$
+
+$$
+|H(j\omega)|=\frac{1}{|1-(f/f_0)^2|}.
+$$
+
+![Normalized ideal LC current transfer magnitude. The lossless resonant singularity is clipped for plotting.](Figures/input-filter-normalized-response.svg){#fig-input-filter-normalized-response width=94%}
+
+Far above resonance, the magnitude is approximately $1/(\omega^2L_fC_f)$, giving a slope of minus 40 dB per decade. The lossless circuit can amplify disturbances near resonance; its forced periodic response does not imply decay of the free oscillation.
+
+#### CALC-045: Ideal fundamental-only LC product
+
+From CALC-041, the largest nominal full-load fundamental in the rectangular pulse approximation is 10.981 A peak-to-peak at 24 V input. Above resonance, assigning the entire 50 mA allowance to this component gives
+
+$$
+\frac{10.98085}{(2\pi f_{sw})^2L_fC_f-1}\leq0.05.
+$$
+
+Thus, at nominal 200 kHz,
+
+$$
+L_fC_f\geq\frac{1+10.98085/0.05}{(2\pi\,200000)^2}
+=1.3971\times10^{-10}\ \mathrm{H\,F}.
+$$
+
+Using the minimum effective capacitance from CALC-043,
+
+$$
+L_f\geq\frac{1.3971\times10^{-10}}{60.5028\times10^{-6}}
+=2.3091\ \mu\mathrm H.
+$$
+
+This is only a nominal ideal fundamental-based reference. It does not account for other harmonics, ESR, frequency tolerance or the effective inductance reduction.
+
+#### ESR effect
+
+With a constant series ESR and zero ESL, the shunt capacitor impedance is
+
+$$
+Z_{C_f}=R_{ESR}+\frac{1}{sC_f}.
+$$
+
+The current-divider relation then gives
+
+$$
+\boxed{H(s)=\frac{Z_{C_f}}{sL_f+Z_{C_f}}
+=\frac{1+sR_{ESR}C_f}{1+sR_{ESR}C_f+s^2L_fC_f}}.
+$$
+
+The numerator introduces a zero at
+
+$$
+f_z=\frac{1}{2\pi R_{ESR}C_f}.
+$$
+
+At 9.9423 mΩ and 60.5028 µF, this zero is approximately 264.6 kHz. Well above the zero and resonance, the capacitor impedance approaches its ESR, and attenuation tends toward minus 20 dB per decade rather than minus 40 dB per decade. This makes low ESR important for both attenuation and capacitor dissipation.
+
+![Current transfer with and without capacitor ESR for an illustrative 8 µH effective inductance and 60.5028 µF effective capacitance. The vertical marker is 190 kHz. ESL is omitted.](Figures/input-filter-esr-response.svg){#fig-input-filter-esr-response width=94%}
+
+#### CALC-046: Conservative harmonic sizing with tolerances
+
+Use the minimum switching frequency of 190 kHz, minimum effective capacitance of 60.5028 µF, maximum ESR of 9.9423 mΩ and the maximum calculated ideal inductor peak current of 10.05807 A (CALC-021). Combining these extrema is conservative for this model, not a claim that all occur at the same operating point. Adopt an illustrative maximum 20% effective reduction of the input filter inductance.
+
+For harmonic peak amplitudes $A_n$ at the buck input, the source-current peak-to-peak variation in the forced periodic response satisfies
+
+$$
+\Delta i_{s,pp}\leq2\sum_{n=1}^{\infty} A_n |H(jn\omega_s)|.
+$$
+
+The rectangular approximation from CALC-041 need not be exact. For the ideal rising-ramp ON interval followed by a zero-current OFF interval, the total variation of the current waveform over one period is $I_{L,min}+(I_{L,max}-I_{L,min})+I_{L,max}=2I_{L,max}$. Integrating the complex Fourier coefficient by parts, including the periodic jumps, gives $|c_n|\leq 2I_{L,pk}/(2\pi n)$. Hence the real harmonic peak amplitude obeys
+
+$$
+A_n=2|c_n|\leq\frac{2I_{L,pk}}{n\pi}.
+$$
+
+Define dimensionless parameters
+
+$$
+x=\omega_s^2L_fC_f,\qquad y=\omega_s R_{ESR}C_f.
+$$
+
+The ESR-inclusive transfer magnitude is
+
+$$
+|H(jn\omega_s)|=
+\frac{\sqrt{1+n^2y^2}}{\sqrt{(1-n^2x)^2+n^2y^2}}.
+$$
+
+For $x>1$, use $\sqrt{1+n^2y^2}\leq1+ny$ and $n^2x-1\geq n^2(x-1)$ to obtain
+
+$$
+|H(jn\omega_s)|\leq\frac{1+ny}{n^2(x-1)}.
+$$
+
+The total ripple is bounded by
+
+$$
+\Delta i_{s,pp}\leq\frac{4I_{L,pk}}{\pi(x-1)}
+\left(\sum_{n=1}^{\infty}\frac{1}{n^3}
++y\sum_{n=1}^{\infty}\frac{1}{n^2}\right).
+$$
+
+Using the numerical series sums,
+
+$$
+\boxed{\Delta i_{s,pp}\leq
+\frac{4I_{L,pk}(1.202057+1.644934y)}
+{\pi(x-1)}}.
+$$
+
+The bound is conservative because it sums the maximum possible excursions of all harmonics, rather than their actual phases. It decreases with inductance, capacitance and switching frequency above resonance and increases with ESR and peak current. For example, the capacitance dependence has the form $(a+bC_f)/(cC_f-1)$ with positive constants, which decreases above resonance. Thus the stated extrema can be used for the simplified model.
+
+Solving the bound for inductance with a 0.05 A limit,
+
+$$
+L_{f,eff,min}\geq
+\frac{1+\dfrac{4I_{L,pk}}{\pi(0.05)}
+(1.202057+1.644934\omega_sR_{ESR}C_f)}
+{\omega_s^2C_f}.
+$$
+
+Substituting the conservative sizing quantities gives
+
+$$
+\boxed{L_{f,eff,min}\geq7.091\ \mu\mathrm H}.
+$$
+
+With a provisional 20% effective inductance reduction,
+
+$$
+L_{f,nom}\geq\frac{7.091}{0.8}
+=8.864\ \mu\mathrm H.
+$$
+
+| Nominal Lf (µH) | Minimum effective Lf (µH) | Attenuation at 190 kHz (dB) | Ripple bound (mA pp) |
+|---:|---:|---:|---:|
+| 4.7 | 3.76 | 48.38 | 94.43 |
+| 6.8 | 5.44 | 51.60 | 65.21 |
+| 8.2 | 6.56 | 53.23 | 54.05 |
+| 10 | 8.00 | 54.96 | 44.31 |
+| 12 | 9.60 | 56.54 | 36.92 |
+| 15 | 12.00 | 58.48 | 29.53 |
+
+![Ripple-bound sensitivity versus nominal inductance for different effective capacitances at the maximum ESR.](Figures/input-filter-ripple-bound.svg){#fig-input-filter-ripple-bound width=95%}
+
+An upper bound above 50 mA is not proof that the actual waveform fails; it only means this conservative criterion cannot demonstrate the requirement. The model assumes a prescribed ideal CCM current pulse, stiff source, constant capacitor ESR, no ESL, no winding resistance and no additional switching current, and evaluates switching harmonics in the forced periodic response. It is not a bound on the physical converter including resonant transients, reverse recovery and parasitics.
+
+#### Provisional filter values and next step
+
+For subsequent damping and simulation calculations, use 10 µH nominal filter inductance as a provisional electrical target (8 µH minimum effective under the assumed reduction). Retain the effective capacitor minimum of 60.5028 µF and ESR limit of 9.9423 mΩ. An illustrative 68 µF effective value may be used as a reference operating model, not a selected capacitor or bank.
+
+At the conservative 8 µH / 60.5028 µF corner, the model gives 44.31 mA peak-to-peak harmonic ripple upper bound and 54.96 dB fundamental attenuation at 190 kHz. The conditional headroom is 5.69 mA. The corresponding LC natural frequency is 7.234 kHz; for the illustrative 10 µH / 68 µF reference it is 6.103 kHz. The resonance and converter input impedance must be addressed before committing to a final filter design. No physical component is selected and R07 remains unverified.
+
 ## Remaining power stage design
 
 Final capacitor sizing, closed-loop transient verification, complete loss and voltage-stress verification, input filter and switching simulation are pending. Preliminary semiconductor analytical requirements are complete. All real component selection is deferred to a dedicated later stage.
@@ -4404,3 +4589,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.23 draft | Added CALC-038 combined semiconductor and gate-drive loss model, CALC-039 partial efficiency and remaining loss allowance, preliminary electrical requirement register and two figures. Closed preliminary semiconductor analysis. |
 | 0.5.24 draft | Began input filter design: CALC-040 unfiltered input current and CALC-041 harmonic attenuation reference, with five figures. Filter component sizing remains open. |
 | 0.5.25 draft | Added CALC-042 input capacitor RMS stress, CALC-043 effective capacitance, CALC-044 ESR and preliminary electrical requirements; three figures. |
+| 0.5.26 draft | Added CALC-045 ideal LC sizing, CALC-046 ESR-inclusive harmonic ripple bound, provisional 10 µH filter inductance, and four figures. Resonance, damping and verification remain open. |
