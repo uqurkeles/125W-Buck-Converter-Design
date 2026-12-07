@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.29 draft"
+subtitle: "Engineering Design Report | v0.5.30 draft"
 lang: en
 format:
   typst:
@@ -4856,7 +4856,7 @@ Study references: Erickson and Maksimović, Chapter 2, steady-state converter an
 
 ### SIM-001: Near-ideal buck model and simulation setup
 
-The source file is [SIM-001_Ideal_Buck.cir](../LTspice/01_Ideal_Buck/SIM-001_Ideal_Buck.cir). It is a standalone LTspice netlist using built-in model types, without external libraries. A corresponding editable schematic, SIM-001_Ideal_Buck.asc, will be drawn and saved in the same directory by the designer. The netlist is prepared but has not been executed in LTspice. The schematic and waveform verification remain pending.
+The source file is [SIM-001_Ideal_Buck.cir](../LTspice/01_Ideal_Buck/SIM-001_Ideal_Buck.cir). It is a standalone LTspice netlist using built-in model types, without external libraries. A corresponding editable schematic, SIM-001_Ideal_Buck.asc, will be drawn and saved in the same directory by the designer. The reference netlist has now been executed in LTspice and its supplied results are verified below. The editable schematic remains pending.
 
 ![Near-ideal asynchronous buck circuit, without the input filter. The separately driven voltage-controlled switch is a simplified model of the high-side switch.](Figures/sim001-ideal-buck-circuit.svg){#fig-sim001-circuit width=94%}
 
@@ -4922,11 +4922,39 @@ $$
 
 Small differences from the ideal references are expected because of the finite conduction resistance, finite OFF resistance and finite timestep. For the first verification, inspect V(OUT), I(L1), V(SW), I(C1), and -I(VIN). LTspice uses the passive sign convention for current through the input voltage source, so the delivered source current is -I(VIN). The measurement named Ivin_avg in the SPICE log will be negative; negate that result for comparison with the positive delivered-current target. Peak-to-peak values are unchanged by sign reversal.
 
-The simulation directory contains the netlist and run instructions. Generated raw data and logs are ignored in Git; relevant measurement summaries and exported figures will be retained separately. The designer will create the editable schematic and execute the reference simulation before completing this roadmap item. The next step is waveform and measurement validation; do not mark this simulation as completed until the results are reviewed.
+The simulation directory contains the netlist and run instructions. Generated raw data and logs are ignored in Git; relevant measurement summaries and exported figures will be retained separately. The reference netlist execution and waveform review are documented below. The designer will still create and validate the editable schematic.
+
+### SIM-001: Verified reference netlist results
+
+The designer supplied the LTspice 26.0.1 for Windows log and transient RAW data from the run on 7 December 2026 at 17:09:54 local time. The supplied netlist matches the prepared SIM-001 reference. The simulation finished in 3.594 s, with the normal solver, trapezoidal integration and a successful initial operating-point solution at 27 °C. The transient RAW header reports 256161 points and 13 variables. The editable schematic has not yet been drawn.
+
+The log measurements cover 4.9–5.0 ms. The signed LTspice source current is negative when delivering power; its average is reported below with the delivered-current sign.
+
+| Quantity | Analytical reference | LTspice result | Relative difference (%) |
+|---|---:|---:|---:|
+| Average output voltage (V) | 14.000000 | 13.991078 | -0.0637 |
+| Average inductor current (A) | 8.928571 | 8.922882 | -0.0637 |
+| Minimum inductor current (A) | 8.280423 | 8.274734 | -0.0687 |
+| Maximum inductor current (A) | 9.576720 | 9.571037 | -0.0593 |
+| Inductor current ripple (A pp) | 1.296296 | 1.296303 | 0.0005 |
+| Capacitive output ripple (mV pp) | 11.914488 | 11.919022 | 0.0381 |
+| Output capacitor RMS current (A) | 0.374209 | 0.374301 | 0.0247 |
+| Average unfiltered input current (A) | 3.472222 | 3.470014 | -0.0636 |
+| Unfiltered input current ripple (A pp) | 9.576720 | 9.570957 | -0.0602 |
+
+![SIM-001 waveforms extracted from the supplied transient RAW data, 4.990–4.995 ms. The plotted points are sampled for readability; the measurements above use the full log window.](Figures/sim001-verified-waveforms.svg){#fig-sim001-verified-waveforms width=94%}
+
+The RAW data were also independently integrated over adjacent 100 µs windows. The mean output voltage was 13.9910754 V over 4.8–4.9 ms and 13.9910782 V over 4.9–5.0 ms. Mean inductor current changed from 8.92288175 A to 8.92288208 A. These differences confirm settled periodic behavior to the resolution needed for this reference comparison.
+
+The measured switching-node voltage alternates between approximately 36 V and zero. The inductor remains in CCM, with the expected rising and falling slopes. The capacitor current crosses zero close to the output-voltage extrema, as expected from the capacitor constitutive equation. The output voltage is about 8.92 mV below the ideal result; the 1 mΩ conduction paths give an approximate average drop of 8.93 mV. The current ripple matches the ideal prediction to about 0.0005%, and the capacitive voltage ripple differs by about 0.04%.
+
+The unfiltered input current still changes by approximately 9.571 A per cycle, so the 50 mA source-ripple requirement is not met by this deliberately unfiltered model. The output-voltage and ripple results at this single nominal reference point do not verify the complete converter requirements or physical hardware.
+
+Next, draw the editable schematic in the same directory and compare its generated netlist with the reference. The reference .cir file has been executed and verified; the editable .asc is still pending. Save the schematic, run it, and check its results before adding the input filter. No real device selection is implied.
 
 ## Remaining power stage design
 
-Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 reference netlist is prepared; schematic construction, execution and waveform verification are the next steps. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
+Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 reference netlist execution and waveform verification are complete for the single nominal reference point. Editable schematic construction remains the next step. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
 
 # Magnetics and thermal design
 
@@ -5016,3 +5044,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.27 draft | Added CALC-047 RC damping sizing, CALC-048 frequency response and revised harmonic bound, CALC-049 damping loss and transient energy, preliminary impedance comparison, and three figures. |
 | 0.5.28 draft | Added CALC-050 filter inductor current, CALC-051 DCR requirement, CALC-052 partial filter loss, CALC-053 updated loss allowance, preliminary filter requirement register and four figures. Closed preliminary Phase 1 analytical sizing. |
 | 0.5.29 draft | Prepared SIM-001 near-ideal buck reference netlist, simulation directory, circuit diagram, and analytical comparison table. LTspice execution remains pending. |
+| 0.5.30 draft | Recorded designer-supplied SIM-001 LTspice log and RAW results, verified steady-state windows, added measured-waveform figure and results table. Editable schematic pending. |

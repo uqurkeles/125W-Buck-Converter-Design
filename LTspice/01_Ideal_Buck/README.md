@@ -1,6 +1,6 @@
 # SIM-001: Near-ideal asynchronous buck
 
-Status: netlist prepared; LTspice execution and editable schematic pending.
+Status: reference netlist executed and verified from designer-supplied log and RAW data. Editable schematic pending. See [Results.md](Results.md).
 
 ## Files
 
