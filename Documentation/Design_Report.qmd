@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.27 draft"
+subtitle: "Engineering Design Report | v0.5.28 draft"
 lang: en
 format:
   typst:
@@ -4695,9 +4695,164 @@ The same frequency sweep gives a maximum magnitude of about 0.405 Ω at 5.05 kHz
 
 The provisional 10 µH filter inductance, 60.50 µF minimum main effective capacitance, and 0.38 Ω / 272 µF reference damping branch are retained for the next filter-loss and stress calculation. No physical parts have been selected. R07, input surge survival and stability remain unverified.
 
+### Input filter losses and preliminary requirements
+
+Study references: Erickson and Maksimović, Chapters 3 and 10. This section closes the preliminary analytical input-filter design. Actual magnetic, thermal, transient and control verification remains open.
+
+#### CALC-050: Filter inductor current requirements
+
+![Input filter inductor and output inductor in the asynchronous buck power stage. The damping branch is omitted for clarity.](Figures/input-output-inductor-positions.svg){#fig-input-output-inductor-positions width=94%}
+
+Unlike the output inductor, the input filter inductor carries the source current. Assuming the complete converter input current passes through the filter, and assuming the required efficiency and source-current ripple limits are achieved, its average current follows from power balance:
+
+$$
+P_{in}=\frac{P_o}{\eta},\qquad
+\boxed{I_{L_f,avg}=\frac{P_o}{\eta V_g}}.
+$$
+
+At nominal 125 W, 24 V input and the minimum required efficiency of 90%, the average is 5.78704 A. As in the preceding component stress calculations, retain the fixed minimum nominal load resistance of 1.568 ohm and allow the static output voltage to reach 14.42 V:
+
+$$
+P_{o,max}=\frac{14.42^2}{1.568}=132.6125\ \mathrm W.
+$$
+
+This is a tolerance sizing condition, not a new power requirement.
+
+$$
+\boxed{I_{L_f,avg,max}=
+\frac{132.6125}{0.9(24)}=6.13947\ \mathrm A}.
+$$
+
+If the 50 mA peak-to-peak source-current specification is met, the zero-mean AC RMS component is at most 25 mA, by the variance bound for a waveform with a known range. Therefore,
+
+$$
+I_{L_f,rms,max}\leq
+\sqrt{6.13947^2+0.025^2}=6.13952\ \mathrm A.
+$$
+
+Without assuming symmetric ripple, the positive excursion from the mean is at most the complete 50 mA range:
+
+$$
+\boxed{I_{L_f,pk,max}\leq6.13947+0.05
+=6.18947\ \mathrm A}.
+$$
+
+An illustrative 25% peak-current screening margin gives 7.73683 A, rounded to 8 A for the initial magnetic design. This is not a saturation-current specification under startup or fault conditions. The effective inductance must remain at least 8 µH at the applicable normal operating current and temperature; a catalog saturation threshold alone does not establish this. The current bounds assume the required efficiency and ripple are achieved, and must be revisited if they are not.
+
+#### CALC-051: Winding resistance requirement
+
+The constant-resistance approximation for DC copper loss is
+
+$$
+P_{Cu,DC}=I_{L_f,rms}^2R_{DCR}.
+$$
+
+Using the RMS current with the hot DC resistance includes the small ripple's resistive contribution at DC resistance. Frequency-dependent additional winding loss and core loss are deferred to Phase 2.
+
+Allocate an illustrative 0.5 W to this term:
+
+$$
+\boxed{R_{DCR,max}=\frac{0.5}{6.139518^2}
+=13.2648\ \mathrm{m}\Omega}.
+$$
+
+| Hot DCR (mΩ) | Maximum modeled copper loss (W) |
+|---:|---:|
+| 5 | 0.188 |
+| 10 | 0.377 |
+| 13.265 | 0.500 |
+| 20 | 0.754 |
+| 30 | 1.131 |
+
+![Copper loss versus hot winding resistance at 6.13952 A RMS, including the illustrative 0.5 W allocation.](Figures/input-inductor-dcr-budget.svg){#fig-input-inductor-dcr-budget width=93%}
+
+At an illustrative 10 mΩ hot resistance, the loss is 0.37694 W and the DC voltage drop at the maximum average current is 61.395 mV. The winding geometry and material design must satisfy the final coupled loss and temperature requirements; no winding or physical component is selected.
+
+#### CALC-052: Partial input filter loss
+
+The preliminary resistive filter loss estimate is
+
+$$
+P_{f,\mathrm{partial}}=
+P_{Cu,DC}+P_{C_f,ESR}+P_{R_d}.
+$$
+
+The independent-extrema bound in CALC-042 was 4.614354 A RMS for the zero-mean buck input current. The source AC current is conditionally bounded by 25 mA RMS. By the RMS triangle inequality the total shunt current is bounded by their sum. In the passive RC model, the main capacitor and damping branch admittances both lie in the first quadrant at positive frequency. The main branch therefore has a current transfer magnitude no greater than unity from the total shunt current at each harmonic. Consequently, neglecting damping-branch current sharing gives the conservative main capacitor RMS bound
+
+$$
+I_{C_f,rms}\leq4.614354+0.025
+=4.639354\ \mathrm A.
+$$
+
+At the equivalent ESR limit,
+
+$$
+P_{C_f,ESR}\leq(4.639354)^2(0.009942265)
+=0.213993\ \mathrm W.
+$$
+
+The conditional steady-state loss bound from CALC-049 is 0.059211 W in the total effective damping resistance, assuming the 300 mV local voltage ripple allowance is met. Combining independent sizing extrema, at the illustrative 10 mΩ hot winding resistance,
+
+$$
+\boxed{P_{f,\mathrm{partial}}\leq
+0.376937+0.213993+0.059211
+=0.650141\ \mathrm W}.
+$$
+
+![Independent-extrema partial filter loss breakdown. Core and additional AC winding loss are excluded.](Figures/input-filter-partial-losses.svg){#fig-input-filter-partial-losses width=90%}
+
+These conditional resistive estimates do not include filter core loss, additional AC copper loss, frequency-dependent ESR, parasitics or startup energy. The three terms need not reach their maxima at the same physical operating point.
+
+#### CALC-053: Updated nominal loss allowance
+
+For each nominal operating point, use the source mean current at 90% assumed efficiency and an AC RMS bound of 25 mA for the winding loss. For the main capacitor use the nominal ideal CCM zero-mean switching current from CALC-042 plus 25 mA, and the constant ESR limit. Use the same 59.211 mW conditional damping loss bound at each point. The partial semiconductor loss estimates are reused from CALC-038 and CALC-039.
+
+| Input (V) | Output (W) | Filter winding loss (W) | Main capacitor ESR loss (W) | Damping loss (W) | Partial filter loss (W) |
+|---:|---:|---:|---:|---:|---:|
+| 24 | 50 | 0.05359 | 0.03209 | 0.05921 | 0.14489 |
+| 24 | 125 | 0.33490 | 0.19522 | 0.05921 | 0.58933 |
+| 36 | 50 | 0.02382 | 0.03156 | 0.05921 | 0.11459 |
+| 36 | 125 | 0.14885 | 0.19108 | 0.05921 | 0.39914 |
+
+| Operating point | Previous partial loss (W) | Partial filter loss (W) | Remaining allowance (W) |
+|---|---:|---:|---:|
+| 24 V / 50 W | 1.423 | 0.145 | 3.987 |
+| 24 V / 125 W | 3.891 | 0.589 | 9.409 |
+| 36 V / 50 W | 2.024 | 0.115 | 3.417 |
+| 36 V / 125 W | 5.348 | 0.399 | 8.142 |
+
+Totals use unrounded values. This is conditional budget bookkeeping, not a self-consistent nonideal converter efficiency solution. The assumed 90% efficiency is used to screen input current rather than to assert verified efficiency.
+
+![Updated partial losses and remaining nominal 90%-efficiency loss allowance.](Figures/input-filter-updated-loss-budget.svg){#fig-input-filter-updated-loss-budget width=95%}
+
+The smallest remaining absolute allowance is at 36 V and 50 W. Complete magnetic losses, output capacitor losses, auxiliary power, control and PCB losses, and unmodeled commutation losses remain to be incorporated.
+
+#### Preliminary input filter requirement register
+
+| Quantity | Preliminary value or condition |
+|---|---|
+| Filter inductance | 10 µH nominal, at least 8 µH effective |
+| Inductor RMS current | 6.140 A conditional normal sizing |
+| Inductor peak current | 6.190 A conditional normal sizing |
+| Initial magnetic peak-current screening target | 8 A, provisional |
+| Hot winding DCR | At most 13.265 mΩ under the illustrative 0.5 W allocation |
+| Main filter capacitance | At least 60.50 µF effective; 68 µF reference |
+| Main capacitor equivalent ESR | At most 9.942 mΩ, preliminary |
+| Main capacitor RMS screening target | 5.8 A |
+| Damping branch | 0.38 Ω total effective resistance, 272 µF effective |
+| Internal local voltage ripple allocation | 300 mV pp, excluding ESL spikes |
+| Source current harmonic-only ripple bound | 44.36 mA pp, simplified model |
+| Damped reference peak current gain | 3.47 dB |
+| Damped reference peak output impedance | 0.405 Ω |
+| Conditional partial filter loss | 0.650 W at illustrative 10 mΩ hot DCR, independent extrema |
+
+No actual component, winding or bank configuration has been selected. The provisional 0.5 W copper allocation and 25% magnetic current margin require review in Phase 2. The local input voltage and filter component voltage ratings must account for startup and the 44 V survival event. The source-current ripple, damping tolerances and control interaction remain unverified.
+
+Preliminary Phase 1 analytical sizing is now complete. Proceed to Section 1.9, switching simulation, using generic electrical models and clearly separating calculated from simulated results. The final design and requirement verification remain open.
+
 ## Remaining power stage design
 
-Final capacitor sizing, closed-loop transient verification, complete loss and voltage-stress verification, input filter and switching simulation are pending. Preliminary semiconductor analytical requirements are complete. All real component selection is deferred to a dedicated later stage.
+Preliminary Phase 1 analytical sizing, including the input filter, is complete. Generic switching simulation is the next step. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
 
 # Magnetics and thermal design
 
@@ -4785,3 +4940,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.25 draft | Added CALC-042 input capacitor RMS stress, CALC-043 effective capacitance, CALC-044 ESR and preliminary electrical requirements; three figures. |
 | 0.5.26 draft | Added CALC-045 ideal LC sizing, CALC-046 ESR-inclusive harmonic ripple bound, provisional 10 µH filter inductance, and four figures. Resonance, damping and verification remain open. |
 | 0.5.27 draft | Added CALC-047 RC damping sizing, CALC-048 frequency response and revised harmonic bound, CALC-049 damping loss and transient energy, preliminary impedance comparison, and three figures. |
+| 0.5.28 draft | Added CALC-050 filter inductor current, CALC-051 DCR requirement, CALC-052 partial filter loss, CALC-053 updated loss allowance, preliminary filter requirement register and four figures. Closed preliminary Phase 1 analytical sizing. |
