@@ -1,6 +1,6 @@
 # SIM-001: Near-ideal asynchronous buck
 
-Status: reference netlist executed and verified from designer-supplied log and RAW data. Editable schematic pending. See [Results.md](Results.md).
+Status: nominal reference run verified; updated editable schematic archived. See [Results.md](Results.md).
 
 ## Files
 
@@ -37,3 +37,7 @@ Screenshot shows qualitative startup ringing and settling near 14 V. Exact schem
 ## 8 December numerical review
 
 The generated NET and LOG confirm the equivalent run. The supplied ASC was an earlier unsaved configuration. Save the current schematic with Ctrl+S and send the updated ASC. See Results.md for the verified measurements. Keep the earlier reference CIR unchanged.
+
+## Updated saved schematic (8 December 2026)
+
+The updated SIM-001_Ideal_Buck.asc is archived unchanged. Static inspection confirms the expected values, topology, node labels, PWM, model definitions, transient settings and ten measurements, resolving the earlier stale ASC issue. Prior NET/LOG numerical comparison remains the simulation evidence; the updated ASC was not rerun by the assistant. SIM-001 nominal reference is complete. Keep it unchanged when creating SIM-002.

@@ -34,3 +34,7 @@ vout_start_peak=20.8176517487 V
 ```
 
 Steady-state window 4.9–5 ms; startup peak window 0–1 ms. CALC-054 predicts 20.843513 V at 152.634 µs. Supplied ASC is stale (V1/V2, missing values and directives); do not mark reproducible schematic complete until current ASC saved and reviewed. No new RAW extraction performed.
+
+## Updated saved schematic (8 December 2026)
+
+The updated SIM-001_Ideal_Buck.asc is archived unchanged. Static inspection confirms the expected values, topology, node labels, PWM, model definitions, transient settings and ten measurements, resolving the earlier stale ASC issue. Prior NET/LOG numerical comparison remains the simulation evidence; the updated ASC was not rerun by the assistant. SIM-001 nominal reference is complete. Keep it unchanged when creating SIM-002.

@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.33 draft"
+subtitle: "Engineering Design Report | v0.5.34 draft"
 lang: en
 format:
   typst:
@@ -5200,6 +5200,10 @@ The steady-state measurements use 4.9–5 ms. The startup peak is measured over 
 
 Important file issue: the supplied .asc is an earlier unsaved configuration: it has V1 and V2 instance names, lacks the updated component values, model statements, node labels and simulation directives. The generated .net and .log reflect the newer schematic visible in the screenshot. Therefore the current editable .asc cannot yet reproduce the verified run. Do not commit the stale .asc as a validated schematic. Save the current schematic in LTspice and supply the updated .asc for version control before closing the schematic task. The new log is sufficient for the numerical comparison; no new RAW waveform extraction or LTspice execution by the assistant is asserted. No final hardware requirement or startup compliance is established.
 
+### SIM-001: Saved editable schematic archived
+
+The designer supplied the updated [SIM-001_Ideal_Buck.asc](../LTspice/01_Ideal_Buck/SIM-001_Ideal_Buck.asc) on 8 December 2026. Inspection confirms the expected node labels and wiring, 36 V input, SW_IDEAL and D_IDEAL model definitions, 33 µH with explicit zero series resistance, 68 µF output capacitor, 1.568 Ω load, 0–1 V PWM with 1.943444 µs plateau and 5 µs period, transient settings, disabled waveform compression, and all ten measurement directives. The original uploaded bytes are preserved (Git blob SHA 54b1253ff7f6e9aa774717a49789f53b0dc53bd6). This resolves the stale ASC issue recorded above. The source inspection agrees with the earlier reviewed schematic-generated netlist and log at the nominal 36 V / 125 W reference point. No additional LTspice execution was performed for this upload. The single-point SIM-001 reference and editable schematic task is complete; proceed to SIM-002 input LC filter and RC damping. Full operating-range and hardware verification remain open.
+
 ## Remaining power stage design
 
 Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 reference netlist execution and waveform verification are complete for the single nominal reference point. Editable schematic construction remains the next step. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
@@ -5296,3 +5300,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.31 draft | Explained schematic model definitions, passive parasitic settings, transient analysis time controls and waveform compression; four explanatory illustrations. No new simulation results. |
 | 0.5.32 draft | Recorded qualitative designer-drawn schematic first run, derived ideal averaged startup overshoot, and documented steady-state plot and measurement procedure. Numerical schematic equivalence pending. |
 | 0.5.33 draft | CALC-054 full averaged model and second-order overshoot derivation, four illustrations, verified schematic-run netlist/log comparison. Saved ASC is stale; reproducible schematic pending. |
+| 0.5.34 draft | Archived the designer's updated SIM-001 editable ASC byte-for-byte and resolved the stale schematic issue. Static source review agrees with previously verified run; no new simulation. |
