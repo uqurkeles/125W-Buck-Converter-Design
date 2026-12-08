@@ -25,3 +25,7 @@ Save a new schematic as SIM-001_Ideal_Buck.asc in this folder. Place two voltage
 The output capacitor value of 68 uF is an illustrative effective simulation value. The 0–1 V control stimulus is not a physical MOSFET gate drive. The filter and all actual component selections are deferred.
 
 References: [Analog Devices, Voltage-Controlled Switch](https://www.analog.com/en/resources/analog-dialogue/articles/how-to-add-a-voltage-controlled-switch.html); [Analog Devices, Simple Idealized Diode](https://www.analog.com/en/resources/technical-articles/ltspice-simple-idealized-diode.html).
+
+## Reason for the settings
+
+The .model directives are local definitions using the built-in SW and idealized D models. Use Edit > SPICE Directive (or the period key), and set the symbol Value fields to the matching model names. Set L1 series resistance to zero explicitly (the dialog defaults to 1 mΩ); set C1 ESR and ESL to zero. Leave unspecified parasitic and rating fields blank. The reference analysis `.tran 0 5m 0 20n` uses 5 ms total duration, stores from time zero, and limits adaptive integration steps to 20 ns. The `.options plotwinsize=0` setting disables waveform compression, not the adaptive solver. See the report's explanation for the physical and numerical justification. Rename V1 to VIN or adapt the I(VIN) measurements to the actual source name. The editable schematic remains unverified.

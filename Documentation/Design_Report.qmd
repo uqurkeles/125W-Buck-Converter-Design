@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.30 draft"
+subtitle: "Engineering Design Report | v0.5.31 draft"
 lang: en
 format:
   typst:
@@ -4924,6 +4924,43 @@ Small differences from the ideal references are expected because of the finite c
 
 The simulation directory contains the netlist and run instructions. Generated raw data and logs are ignored in Git; relevant measurement summaries and exported figures will be retained separately. The reference netlist execution and waveform review are documented below. The designer will still create and validate the editable schematic.
 
+#### Why these LTspice settings are used
+
+The schematic symbols define device types and connectivity, while model statements define their mathematical behavior. Select Edit > SPICE Directive (or the period key), place the following statements on the schematic and set the switch and diode Value attributes to SW_IDEAL and D_IDEAL respectively.
+
+~~~spice
+.model SW_IDEAL SW(Ron=1m Roff=1G Vt=0.5 Vh=0)
+.model D_IDEAL D(Ron=1m Roff=1G Vfwd=0)
+.tran 0 5m 0 20n
+.options plotwinsize=0
+~~~
+
+The model names are user-defined. SW and D are built-in LTspice model types, not imported manufacturer models. The idealized diode mode is selected by parameters such as Ron, Roff and Vfwd. The switch control voltage changes from 0 to 1 V and the model changes state at a 0.5 V threshold with zero hysteresis. The control source does not model a physical MOSFET gate-drive circuit. The finite nonzero ON and OFF resistances approximate ideal switching without requiring zero or infinite resistance in the switch model. At 9 A the 1 mΩ ON resistance drops 9 mV; 36 V across 1 GΩ gives 36 nA. The diode's forward model has zero intercept and a 1 mΩ forward slope resistance; stored-carrier recovery and junction capacitance are omitted.
+
+![The idealized controlled switch has two resistance states determined by the behavioral control voltage.](Figures/sim001-switch-model-states.svg){#fig-sim001-switch-states width=90%}
+
+The main output capacitor is 68 µF effective for this reference case. Set its equivalent series resistance and inductance to zero; leave parallel leakage resistance and extra parallel capacitance unspecified. Voltage and RMS current rating fields are not selected part specifications or a physical failure model. The physical motivation for omitting the parasitics is to compare the simulated capacitive ripple with the earlier ideal capacitor charge calculation.
+
+![Simplified physical capacitor equivalent circuit, with series resistance and inductance and parallel leakage resistance.](Figures/sim001-capacitor-equivalent.svg){#fig-sim001-cap-equivalent width=85%}
+
+Set the output inductor to 33 µH and explicitly set Series Resistance to zero. The LTspice inductor dialog supplied by the designer shows a default 1 mΩ series resistance; leaving that value would add approximately 80 mW at 8.94 A RMS and 8.93 mV of average drop at nominal full load. The ideal comparison omits these winding losses. Peak-current rating, parallel resistance and parallel capacitance are left unspecified. Actual winding and core losses will be introduced after the ideal comparison.
+
+The transient syntax is .tran Tstep Tstop Tstart dTmax. Tstep is a legacy output increment and initial step-size hint; zero leaves it unspecified rather than forcing a zero integration step. Tstop is 5 ms, or 1000 periods at 200 kHz, to allow the initial transient to settle. Tstart is zero, retaining the initial waveform as well as the final steady-state interval; a nonzero value only changes the saved interval, not the time at which the circuit starts being solved. The earlier reference run confirms settling for this model, but 5 ms is not a universal duration.
+
+The ideal averaged fixed-duty output LC model has natural frequency about 3.36 kHz and damping coefficient $1/(2R_{load}C_o)$ of approximately 4689 per second. Its response to an ideal applied duty-ratio-averaged input step is shown for illustration only; it is not a new switching simulation.
+
+![Illustrative averaged-model startup response, not LTspice RAW data.](Figures/sim001-averaged-startup.svg){#fig-sim001-averaged-startup width=92%}
+
+The 20 ns maximum integration step gives at least 250 time intervals per nominal 5 µs switching period. The actual solver uses adaptive steps and may take much smaller steps around switching transitions. It is not a uniform sampling interval, nor a proof of nanosecond transition accuracy. Refine the step (for example from 20 ns to 10 ns) and compare the measured ripple for numerical convergence. Actual switching-loss and ringing studies may need a much smaller step.
+
+![Illustration of the effect of time resolution on an ideal triangular inductor-current waveform. Fixed sampling grids are illustrative, not actual adaptive solver points.](Figures/sim001-timestep-resolution.svg){#fig-sim001-timestep width=92%}
+
+LTspice compresses stored waveform data by default. The option plotwinsize=0 disables this compression to retain the computed waveform points in the RAW data and reduce compression-related errors when measuring small peak-to-peak ripple. It increases data size and does not by itself improve the underlying integration accuracy. The maximum integration step and waveform storage compression address different issues.
+
+For the editable schematic, the input voltage-source instance name should be VIN (or measurement expressions must be changed to match V1), and the control source can be named VCTRL. Net labels IN, SW, OUT and PWM enable the same trace and measurement names as the reference netlist. Inspect the generated netlist for matching connectivity and parameters before running. The supplied schematic screenshot shows the expected power-stage connection, but the modified schematic has not been executed or verified.
+
+References for LTspice syntax: [Analog Devices, Voltage-Controlled Switch](https://www.analog.com/en/resources/analog-dialogue/articles/how-to-add-a-voltage-controlled-switch.html); [Analog Devices, Simple Idealized Diode](https://www.analog.com/en/resources/technical-articles/ltspice-simple-idealized-diode.html); [Analog Devices LTspice Simulation Commands Reference](https://github.com/analogdevicesinc/ltspice-reference/blob/main/ai_ref/SIMULATION-COMMANDS-REFERENCE.md).
+
 ### SIM-001: Verified reference netlist results
 
 The designer supplied the LTspice 26.0.1 for Windows log and transient RAW data from the run on 7 December 2026 at 17:09:54 local time. The supplied netlist matches the prepared SIM-001 reference. The simulation finished in 3.594 s, with the normal solver, trapezoidal integration and a successful initial operating-point solution at 27 °C. The transient RAW header reports 256161 points and 13 variables. The editable schematic has not yet been drawn.
@@ -5045,3 +5082,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.28 draft | Added CALC-050 filter inductor current, CALC-051 DCR requirement, CALC-052 partial filter loss, CALC-053 updated loss allowance, preliminary filter requirement register and four figures. Closed preliminary Phase 1 analytical sizing. |
 | 0.5.29 draft | Prepared SIM-001 near-ideal buck reference netlist, simulation directory, circuit diagram, and analytical comparison table. LTspice execution remains pending. |
 | 0.5.30 draft | Recorded designer-supplied SIM-001 LTspice log and RAW results, verified steady-state windows, added measured-waveform figure and results table. Editable schematic pending. |
+| 0.5.31 draft | Explained schematic model definitions, passive parasitic settings, transient analysis time controls and waveform compression; four explanatory illustrations. No new simulation results. |
