@@ -29,3 +29,7 @@ References: [Analog Devices, Voltage-Controlled Switch](https://www.analog.com/e
 ## Reason for the settings
 
 The .model directives are local definitions using the built-in SW and idealized D models. Use Edit > SPICE Directive (or the period key), and set the symbol Value fields to the matching model names. Set L1 series resistance to zero explicitly (the dialog defaults to 1 mΩ); set C1 ESR and ESL to zero. Leave unspecified parasitic and rating fields blank. The reference analysis `.tran 0 5m 0 20n` uses 5 ms total duration, stores from time zero, and limits adaptive integration steps to 20 ns. The `.options plotwinsize=0` setting disables waveform compression, not the adaptive solver. See the report's explanation for the physical and numerical justification. Rename V1 to VIN or adapt the I(VIN) measurements to the actual source name. The editable schematic remains unverified.
+
+## Editable schematic first-run follow-up (8 December 2026)
+
+Screenshot shows qualitative startup ringing and settling near 14 V. Exact schematic netlist and measurements remain pending. Zoom to 4.975–5 ms for five periods, separate plot panes, and add the reference .meas statements to the schematic (avoid duplicates), plus `.meas TRAN Vout_start_peak MAX V(OUT) FROM=0 TO=1m`. Review the log and send the .asc, .net and .log files for comparison. The ideal averaged model predicts 20.844 V at 152.6 µs; the screenshot is consistent but not an exact numerical measurement.

@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.31 draft"
+subtitle: "Engineering Design Report | v0.5.32 draft"
 lang: en
 format:
   typst:
@@ -4989,6 +4989,74 @@ The unfiltered input current still changes by approximately 9.571 A per cycle, s
 
 Next, draw the editable schematic in the same directory and compare its generated netlist with the reference. The reference .cir file has been executed and verified; the editable .asc is still pending. Save the schematic, run it, and check its results before adding the input filter. No real device selection is implied.
 
+### SIM-001: Designer-drawn schematic first run and waveform review
+
+On 8 December 2026 the designer supplied a screenshot of the editable schematic and its voltage waveforms, as well as the local simulation folder. The screenshot shows the 36 V source, SW_IDEAL controlled switch, D_IDEAL freewheeling diode, 33 µH inductor, 68 µF capacitor, 1.568 Ω load, and the IN, SW, OUT and PWM labels. The PWM source shows the intended 0–1 V pulse with 1 ns transitions, 1.943444 µs plateau and 5 µs period. The transient plot shows a successful qualitative first run: the input stays near 36 V, the output rises above its final voltage, rings, and settles near 14 V. The screenshot does not establish the exact passive parasitic settings or numerical results. The actual .asc and generated .net and .log files have not yet been supplied for this run.
+
+#### Why the startup overshoot occurs
+
+The fixed-duty averaged ideal CCM model is
+
+$$
+L\frac{di_L}{dt}=DV_g-v_o,\qquad
+C\frac{dv_o}{dt}=i_L-\frac{v_o}{R}.
+$$
+
+Eliminating inductor current,
+
+$$
+\boxed{LC\frac{d^2v_o}{dt^2}+\frac{L}{R}\frac{dv_o}{dt}+v_o=DV_g}.
+$$
+
+The inductor current cannot change instantaneously when output voltage reaches its final value. If the inductor current exceeds load current, the capacitor continues to charge. The resulting underdamped LC dynamics explain the observed overshoot.
+
+Comparison with the standard second-order equation gives
+
+$$
+\omega_n=\frac{1}{\sqrt{LC}},\qquad
+\zeta=\frac{1}{2R}\sqrt{\frac{L}{C}},\qquad
+\omega_d=\omega_n\sqrt{1-\zeta^2}.
+$$
+
+For 33 µH, 68 µF and 1.568 Ω, the natural frequency is 3.35976 kHz, the damping ratio is 0.22214, and the damped oscillation frequency is 3.27582 kHz. For a step to the nominal averaged input of 14 V from zero initial state,
+
+$$
+M_p=\exp\left(-\frac{\pi\zeta}{\sqrt{1-\zeta^2}}\right)=0.488822,
+$$
+
+$$
+\boxed{V_{o,peak}=14(1+M_p)=20.8435\ \mathrm V},
+\qquad
+t_p=\frac{\pi}{\omega_d}=152.634\ \mu\mathrm s.
+$$
+
+![Averaged-model startup response with the analytical first peak. This is not extracted from the designer's screenshot or RAW data.](Figures/sim001-startup-overshoot.svg){#fig-sim001-startup-overshoot width=92%}
+
+The screenshot visually agrees with the analytical prediction (approximately 20.8 V near 0.15 ms). Exact peak measurement remains pending. The averaged model assumes ideal components and continuous conduction; it is an explanatory approximation to the actual switching startup. Do not interpret this as a load-step compliance test. Soft-start and closed-loop dynamics remain later-phase work.
+
+#### Steady-state plots and numerical measurements
+
+Zoom to 4.975–5.000 ms to display five switching periods. Use separate panes for V(SW), I(L1), V(OUT), and -I(VIN), so the 36 V source voltage does not hide the small output ripple. The delivered input current is negative of the passive-convention voltage-source current.
+
+![Expected ideal steady-state waveform shapes, computed from the nominal reference model rather than the new schematic's RAW data.](Figures/sim001-expected-steady-state.svg){#fig-sim001-expected-steady-state width=92%}
+
+Add the following directives to the schematic, avoiding duplicates. The 4.9–5.0 ms window contains 20 nominal periods and excludes the startup transient. AVG returns a time average, PP is maximum minus minimum, MIN and MAX report extrema, and RMS is the square root of the mean squared waveform. The final separate MAX measurement captures the startup peak in the first millisecond.
+
+~~~spice
+.meas TRAN Vout_avg AVG V(OUT) FROM=4.9m TO=5m
+.meas TRAN Vout_pp PP V(OUT) FROM=4.9m TO=5m
+.meas TRAN IL_avg AVG I(L1) FROM=4.9m TO=5m
+.meas TRAN IL_min MIN I(L1) FROM=4.9m TO=5m
+.meas TRAN IL_max MAX I(L1) FROM=4.9m TO=5m
+.meas TRAN IL_pp PP I(L1) FROM=4.9m TO=5m
+.meas TRAN IC_rms RMS I(C1) FROM=4.9m TO=5m
+.meas TRAN Ivin_avg AVG I(VIN) FROM=4.9m TO=5m
+.meas TRAN Ivin_pp PP I(VIN) FROM=4.9m TO=5m
+.meas TRAN Vout_start_peak MAX V(OUT) FROM=0 TO=1m
+~~~
+
+After running, read the SPICE Error Log and compare with the verified reference results. The Ivin_avg value has the passive sign and must be negated. The output ripple reference is about 0.011919 V, or 11.919 mV, and the ideal inductor ripple is about 1.2963 A. The screenshot alone is insufficient to verify these values. Save the schematic and supply the generated netlist and log before marking equivalence complete. The old reference results remain separate. No physical measurements or additional simulation runs were performed by the assistant.
+
 ## Remaining power stage design
 
 Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 reference netlist execution and waveform verification are complete for the single nominal reference point. Editable schematic construction remains the next step. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
@@ -5083,3 +5151,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.29 draft | Prepared SIM-001 near-ideal buck reference netlist, simulation directory, circuit diagram, and analytical comparison table. LTspice execution remains pending. |
 | 0.5.30 draft | Recorded designer-supplied SIM-001 LTspice log and RAW results, verified steady-state windows, added measured-waveform figure and results table. Editable schematic pending. |
 | 0.5.31 draft | Explained schematic model definitions, passive parasitic settings, transient analysis time controls and waveform compression; four explanatory illustrations. No new simulation results. |
+| 0.5.32 draft | Recorded qualitative designer-drawn schematic first run, derived ideal averaged startup overshoot, and documented steady-state plot and measurement procedure. Numerical schematic equivalence pending. |
