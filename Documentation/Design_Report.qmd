@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.32 draft"
+subtitle: "Engineering Design Report | v0.5.33 draft"
 lang: en
 format:
   typst:
@@ -5057,6 +5057,149 @@ Add the following directives to the schematic, avoiding duplicates. The 4.9–5.
 
 After running, read the SPICE Error Log and compare with the verified reference results. The Ivin_avg value has the passive sign and must be negated. The output ripple reference is about 0.011919 V, or 11.919 mV, and the ideal inductor ripple is about 1.2963 A. The screenshot alone is insufficient to verify these values. Save the schematic and supply the generated netlist and log before marking equivalence complete. The old reference results remain separate. No physical measurements or additional simulation runs were performed by the assistant.
 
+#### CALC-054: Derivation of the averaged model and startup peak
+
+Study references: Erickson and Maksimović, Chapters 2 and 7, and standard second-order differential equation analysis. This derivation explains the two formulas used in the preceding startup discussion.
+
+The ideal inductor constitutive law is $v_L=L\,di_L/dt$. Define positive inductor voltage from SW to OUT and positive current toward the load. Kirchhoff's voltage law in CCM gives
+
+$$
+v_{L,on}=V_g-v_o,\qquad v_{L,off}=-v_o.
+$$
+
+![Ideal buck ON and OFF voltage references.](Figures/sim001-averaging-circuit.svg){#fig-sim001-averaging-circuit width=92%}
+
+Taking the switching-period average, with a stiff input and fixed duty ratio,
+
+$$
+\overline{v_L}=D(V_g-\overline{v_o})+(1-D)(-\overline{v_o})
+=DV_g-\overline{v_o}.
+$$
+
+Therefore,
+
+$$
+\boxed{L\frac{d\overline{i_L}}{dt}=DV_g-\overline{v_o}}.
+$$
+
+The sliding period-average derivative equals the averaged derivative; the fixed-duty ideal CCM switching-node voltage has mean $DV_g$. For the slow averaged model, this is the continuous effective input. The instantaneous switching ripple is not modeled by this equation. At 36 V and 14 V output, the ON and OFF inductor voltages are 22 V and -14 V and their weighted average is zero. At 10 V output the averaged inductor voltage is 4 V and the current slope is 0.12121 A/µs. At 14 V the averaged current derivative is zero, but the current itself need not equal the load current.
+
+![Inductor voltage switching waveforms and their means at three illustrative output voltages; constant voltage within a switching period is assumed.](Figures/sim001-averaging-voltage.svg){#fig-sim001-averaging-voltage width=92%}
+
+Kirchhoff's current law at the output gives $i_L=i_C+i_R$, with $i_C=C\,dv_o/dt$ and $i_R=v_o/R$. For the remainder of this derivation the bars are omitted and the variables refer to averages.
+
+$$
+i_L=C\frac{dv_o}{dt}+\frac{v_o}{R}.
+$$
+
+Differentiate with respect to time,
+
+$$
+\frac{di_L}{dt}=C\frac{d^2v_o}{dt^2}+\frac{1}{R}\frac{dv_o}{dt}.
+$$
+
+Substitution into the inductor equation gives
+
+$$
+LC\frac{d^2v_o}{dt^2}+\frac{L}{R}\frac{dv_o}{dt}+v_o=DV_g.
+$$
+
+Divide by $LC$ and compare with the standard second-order equation,
+
+$$
+\frac{d^2y}{dt^2}+2\zeta\omega_n\frac{dy}{dt}+\omega_n^2y=\omega_n^2u.
+$$
+
+Then
+
+$$
+\boxed{\omega_n=\frac{1}{\sqrt{LC}},\qquad
+\zeta=\frac{1}{2R}\sqrt{\frac{L}{C}}}.
+$$
+
+For a step to constant $V_\infty=DV_g$, set $x=v_o-V_\infty$ to obtain the homogeneous equation
+
+$$
+\frac{d^2x}{dt^2}+2\zeta\omega_n\frac{dx}{dt}+\omega_n^2x=0.
+$$
+
+Substituting a trial exponential $x=e^{st}$ and dividing by the nonzero exponential gives
+
+$$
+s^2+2\zeta\omega_ns+\omega_n^2=0.
+$$
+
+For $0<\zeta<1$ the roots are
+
+$$
+s_{1,2}=-\zeta\omega_n\pm j\omega_d,\qquad
+\omega_d=\omega_n\sqrt{1-\zeta^2}.
+$$
+
+At 33 µH, 68 µF and 1.568 Ω, the poles are approximately -4689.38 ± j20582.58 per second. The real part describes decay and the imaginary part describes oscillation.
+
+![Complex pole pair for the ideal averaged reference buck.](Figures/sim001-averaged-poles.svg){#fig-sim001-averaged-poles width=80%}
+
+Using Euler's relation, the real solution is
+
+$$
+x(t)=e^{-\zeta\omega_nt}\left[A\cos(\omega_dt)+B\sin(\omega_dt)\right].
+$$
+
+Assume zero initial inductor current and capacitor voltage. The capacitor equation also gives zero initial voltage derivative. Thus $A=-V_\infty$ and $B=-V_\infty\zeta\omega_n/\omega_d$. The output voltage is
+
+$$
+\boxed{v_o(t)=V_\infty\left[1-e^{-\zeta\omega_nt}
+\left(\cos(\omega_dt)+\frac{\zeta\omega_n}{\omega_d}\sin(\omega_dt)\right)\right]}.
+$$
+
+Differentiating and using $\omega_d^2+(\zeta\omega_n)^2=\omega_n^2$ gives
+
+$$
+\frac{dv_o}{dt}=V_\infty\frac{\omega_n^2}{\omega_d}
+e^{-\zeta\omega_nt}\sin(\omega_dt).
+$$
+
+The first maximum after time zero occurs at $\omega_dt_p=\pi$ because the derivative changes from positive to negative. Therefore
+
+$$
+t_p=\frac{\pi}{\omega_d},\qquad
+v_o(t_p)=V_\infty[1+e^{-\zeta\omega_nt_p}].
+$$
+
+The fractional overshoot is defined as $(V_{peak}-V_\infty)/V_\infty$. Substituting the first peak time,
+
+$$
+\boxed{M_p=e^{-\pi\zeta/\sqrt{1-\zeta^2}}}.
+$$
+
+Percent overshoot is 100 times this fraction. For the reference circuit, natural frequency is 3.35976 kHz, damping ratio is 0.22214, damped frequency is 3.27582 kHz, and peak time is 152.634 µs. The predicted overshoot is 48.8822%, or a peak of 20.843513 V for a 14 V final value.
+
+![Sensitivity of the ideal second-order step response to damping ratio at fixed natural frequency.](Figures/sim001-startup-damping-sensitivity.svg){#fig-sim001-startup-damping-sensitivity width=94%}
+
+These formulas assume ideal linear averaged CCM dynamics, a fixed-duty input step and zero initial states. They do not prove the actual startup remains in CCM or account for soft-start, current limiting, nonideal losses or feedback. The inductor current may exceed load current when the output first reaches 14 V, so the capacitor continues charging even though the averaged inductor current derivative is momentarily zero.
+
+### SIM-001: Numerical schematic-run comparison, 8 December 2026
+
+The designer supplied the archive 01_Ideal_Buck.rar. Its generated .net and .log show a successful LTspice 26.0.1 run at 15:37:20 local time, normal solver, trapezoidal integration, 27 °C, elapsed 3.783 s. The generated netlist matches the intended electrical model: input 36 V, bilateral controlled switch with power terminals in reversed order relative to the reference (electrically equivalent here), diode anode grounded, 33 µH with Rser=0, 68 µF capacitor, 1.568 Ω load, identical idealized semiconductor model definitions and numerical controls. The literal PWM plateau is rounded to 1.943444 µs rather than parameterized. The automatically included standard diode library is not the selected D_IDEAL model. C1 has no explicit parasitic series resistance in this generated netlist.
+
+| Quantity | Ideal analytical | Reference .cir run | Schematic .net run |
+|---|---:|---:|---:|
+| Average output voltage (V) | 14.000000 | 13.991078 | 13.991075 |
+| Average inductor current (A) | 8.928571 | 8.922882 | 8.922880 |
+| Minimum inductor current (A) | 8.280423 | 8.274734 | 8.274733 |
+| Maximum inductor current (A) | 9.576720 | 9.571037 | 9.571033 |
+| Inductor ripple (A pp) | 1.296296 | 1.296303 | 1.296301 |
+| Output ripple (mV pp) | 11.914488 | 11.919022 | 11.919022 |
+| Capacitor RMS current (A) | 0.374209 | 0.374301 | 0.374301 |
+| Delivered input average (A) | 3.472222 | 3.470014 | 3.470013 |
+| Unfiltered input ripple (A pp) | 9.576720 | 9.570957 | 9.570954 |
+| Startup peak (V) | 20.843513 (averaged) | Not recorded | 20.817652 |
+
+The steady-state measurements use 4.9–5 ms. The startup peak is measured over 0–1 ms. The difference from the averaged peak prediction is 25.861 mV (0.1241% of predicted peak). The numerical equivalence of the two steady-state runs is confirmed for this nominal point.
+
+Important file issue: the supplied .asc is an earlier unsaved configuration: it has V1 and V2 instance names, lacks the updated component values, model statements, node labels and simulation directives. The generated .net and .log reflect the newer schematic visible in the screenshot. Therefore the current editable .asc cannot yet reproduce the verified run. Do not commit the stale .asc as a validated schematic. Save the current schematic in LTspice and supply the updated .asc for version control before closing the schematic task. The new log is sufficient for the numerical comparison; no new RAW waveform extraction or LTspice execution by the assistant is asserted. No final hardware requirement or startup compliance is established.
+
 ## Remaining power stage design
 
 Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 reference netlist execution and waveform verification are complete for the single nominal reference point. Editable schematic construction remains the next step. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
@@ -5152,3 +5295,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.30 draft | Recorded designer-supplied SIM-001 LTspice log and RAW results, verified steady-state windows, added measured-waveform figure and results table. Editable schematic pending. |
 | 0.5.31 draft | Explained schematic model definitions, passive parasitic settings, transient analysis time controls and waveform compression; four explanatory illustrations. No new simulation results. |
 | 0.5.32 draft | Recorded qualitative designer-drawn schematic first run, derived ideal averaged startup overshoot, and documented steady-state plot and measurement procedure. Numerical schematic equivalence pending. |
+| 0.5.33 draft | CALC-054 full averaged model and second-order overshoot derivation, four illustrations, verified schematic-run netlist/log comparison. Saved ASC is stale; reproducible schematic pending. |

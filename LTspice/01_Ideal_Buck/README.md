@@ -33,3 +33,7 @@ The .model directives are local definitions using the built-in SW and idealized 
 ## Editable schematic first-run follow-up (8 December 2026)
 
 Screenshot shows qualitative startup ringing and settling near 14 V. Exact schematic netlist and measurements remain pending. Zoom to 4.975–5 ms for five periods, separate plot panes, and add the reference .meas statements to the schematic (avoid duplicates), plus `.meas TRAN Vout_start_peak MAX V(OUT) FROM=0 TO=1m`. Review the log and send the .asc, .net and .log files for comparison. The ideal averaged model predicts 20.844 V at 152.6 µs; the screenshot is consistent but not an exact numerical measurement.
+
+## 8 December numerical review
+
+The generated NET and LOG confirm the equivalent run. The supplied ASC was an earlier unsaved configuration. Save the current schematic with Ctrl+S and send the updated ASC. See Results.md for the verified measurements. Keep the earlier reference CIR unchanged.

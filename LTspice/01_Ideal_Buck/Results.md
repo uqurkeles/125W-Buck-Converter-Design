@@ -15,3 +15,22 @@ LTspice 26.0.1 for Windows, designer-supplied run on 2026-12-07 17:09:54 local t
 | Unfiltered input current ripple (A pp) | 9.576720 | 9.570957 | -0.0602 |
 
 RAW cross-check: 256161 points, 13 variables. Average Vout 13.9910754 V and 13.9910782 V in adjacent 100 µs windows; average IL 8.92288175 A and 8.92288208 A. Original raw/log remain local. The reference run is verified; editable schematic pending. Input filter not included.
+
+## Schematic-generated netlist run, 2026-12-08
+
+LTspice 26.0.1, 15:37:20 local time, elapsed 3.783 s. Supplied generated netlist and log reviewed. Numerical equivalence verified. Exact log values:
+
+```text
+vout_avg=13.9910745611 V
+vout_pp=0.0119190216064 V
+il_avg=8.92287969194 A
+il_min=8.27473258972 A
+il_max=9.57103347778 A
+il_pp=1.29630088806 A
+ic_rms=0.374300719756 A
+ivin_avg=-3.47001250171 A
+ivin_pp=9.57095428677 A
+vout_start_peak=20.8176517487 V
+```
+
+Steady-state window 4.9–5 ms; startup peak window 0–1 ms. CALC-054 predicts 20.843513 V at 152.634 µs. Supplied ASC is stale (V1/V2, missing values and directives); do not mark reproducible schematic complete until current ASC saved and reviewed. No new RAW extraction performed.
