@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.34 draft"
+subtitle: "Engineering Design Report | v0.5.35 draft"
 lang: en
 format:
   typst:
@@ -5204,6 +5204,81 @@ Important file issue: the supplied .asc is an earlier unsaved configuration: it 
 
 The designer supplied the updated [SIM-001_Ideal_Buck.asc](../LTspice/01_Ideal_Buck/SIM-001_Ideal_Buck.asc) on 8 December 2026. Inspection confirms the expected node labels and wiring, 36 V input, SW_IDEAL and D_IDEAL model definitions, 33 µH with explicit zero series resistance, 68 µF output capacitor, 1.568 Ω load, 0–1 V PWM with 1.943444 µs plateau and 5 µs period, transient settings, disabled waveform compression, and all ten measurement directives. The original uploaded bytes are preserved (Git blob SHA 54b1253ff7f6e9aa774717a49789f53b0dc53bd6). This resolves the stale ASC issue recorded above. The source inspection agrees with the earlier reviewed schematic-generated netlist and log at the nominal 36 V / 125 W reference point. No additional LTspice execution was performed for this upload. The single-point SIM-001 reference and editable schematic task is complete; proceed to SIM-002 input LC filter and RC damping. Full operating-range and hardware verification remain open.
 
+### SIM-002: Buck converter with damped input filter
+
+Study references: Erickson and Maksimović, Chapters 2 and 10; CALC-042 through CALC-053. SIM-001 is retained unchanged as the verified nominal reference. Create the new editable schematic with Save As from SIM-001 into LTspice/02_Input_Filter/SIM-002_Input_Filter.asc. The standalone [SIM-002_Input_Filter.cir](../LTspice/02_Input_Filter/SIM-002_Input_Filter.cir) is provided as a reference netlist, not a replacement for the designer's editable schematic. Neither the new schematic nor a new simulation result has been supplied yet.
+
+![SIM-002 power-stage topology with the added LC filter and series RC damping branch. Parasitic resistances are indicated as model parameters; PWM control source is omitted for clarity.](Figures/sim002-input-filter-circuit.svg){#fig-sim002-input-filter-circuit width=98%}
+
+Keep the existing source node IN, but break the direct IN-to-S1 wire and insert LF between IN and FILT. The new node FILT is the local buck input. Connect CF from FILT to ground, RD from FILT to DAMP, and CD from DAMP to ground. The damping branch is in parallel with CF, not directly across the source or in series with the main load. Retain the existing SW, OUT and PWM nodes and the SIM-001 output stage, switch and diode models, PWM and measurement directives.
+
+| Element | Value | Equivalent series resistance | Reason |
+|---|---:|---:|---|
+| LF | 10 µH | 10 mΩ | CALC-046 nominal inductance; illustrative hot DCR below CALC-051 limit of 13.265 mΩ |
+| CF | 68 µF effective | 9.942 mΩ | Above CALC-043 minimum 60.50 µF; CALC-044 ESR allocation |
+| RD | 0.38 Ω | Not applicable | CALC-047 damping resistance |
+| CD | 272 µF effective | 0 Ω | CALC-047 damping capacitance; total branch resistance already represented by RD |
+
+These are generic electrical values, not actual capacitor, resistor or inductor selections. The main capacitor and input inductor resistances are intentionally nonzero to examine a more realistic filter while retaining the near-ideal buck stage. The damping capacitor ESR is omitted so the damping resistance is not counted twice. ESL and other parasitics remain omitted.
+
+The main capacitor supplies much of the AC switching current locally, and the source inductor limits rapid variation of the delivered current. The instantaneous current balance at FILT, with positive currents into the power stage and shunt branches, is
+
+$$
+\boxed{i_s=i_b+i_{C_f}+i_d}.
+$$
+
+The source current is $-I(\mathrm{VIN})$ in LTspice or $I(\mathrm{LF})$ if LF is oriented from IN to FILT. The 50 mA source ripple specification applies to this current, not the pulsed switch current. The two currents have the same ideal DC component when auxiliary consumption and losses are neglected, but very different switching-frequency components.
+
+#### Analytical reference for the nominal filtered run
+
+For a first prediction, use the prescribed ideal SIM-001 triangular ON-current ramp and zero OFF current as the filter load. The nominal filter includes $R_{LF}=10$ mΩ, $L_f=10$ µH, $C_f=68$ µF, $R_{ESR}=9.942$ mΩ, $R_d=0.38$ Ω and $C_d=272$ µF. Its current transfer is
+
+$$
+H(s)=\frac{1}{1+(R_{LF}+sL_f)
+\left[\frac{1}{R_{ESR}+1/(sC_f)}
++\frac{1}{R_d+1/(sC_d)}\right]}.
+$$
+
+The complex Fourier coefficients of the prescribed ON ramp can be evaluated by integrating over normalized time $u=t/T_s$. With $a=\Delta i_{L,pp}/D$, $k=2\pi n$ and $n>0$,
+
+$$
+c_n=\int_0^D (I_{L,min}+au)e^{-jku}\,du
+=\frac{I_{L,min}-I_{L,max}e^{-jkD}}{jk}
++\frac{a(1-e^{-jkD})}{(jk)^2}.
+$$
+
+The source-current harmonic coefficient is $H(jn\omega_s)c_n$. The AC voltage coefficient at FILT follows from $\widetilde v_f=-(R_{LF}+sL_f)\widetilde i_s$. Summing the first 500 harmonics at 5000 equally spaced times per period gives an illustrative nominal forced-periodic reference of about 12.4 mA source-current peak-to-peak, about 255 mV local input-voltage peak-to-peak and 4.25 A main capacitor RMS current. Finite harmonic reconstruction near discontinuities can affect the local voltage estimate; these are numerical analytical estimates rather than exact bounds or LTspice results. The fixed current waveform approximation neglects feedback of local input voltage on switching current, startup, nonlinearities and other parasitics.
+
+![Nominal analytical source-current and local-input AC voltage estimates from harmonic reconstruction. These are not LTspice data.](Figures/sim002-analytical-filter-waveforms.svg){#fig-sim002-analytical-filter-waveforms width=94%}
+
+The previous 44.36 mA conservative harmonic bound used different worst-case sizing extrema and omitted winding resistance; it is not the expected nominal waveform. At nominal ideal 3.472 A average source current, the illustrative winding resistance causes about 34.7 mV average DC drop. Therefore the fixed-duty open-loop output voltage can be slightly lower than in SIM-001. No duty correction is made in the initial comparison.
+
+#### Initial run and measurement plan
+
+Retain .tran 0 5m 0 20n and .options plotwinsize=0 to keep the first comparison consistent. Check that the final two 100 µs windows agree before accepting steady-state measurements. The ordinary operating-point initialization charges the input capacitors from the source before PWM starts. This run does not represent connection of an initially uncharged filter to a live source, and cannot verify inrush or 44 V surge survival.
+
+Retain all ten SIM-001 measurement directives. Add these five new measurements once:
+
+~~~spice
+.meas TRAN Vfilter_avg AVG V(FILT) FROM=4.9m TO=5m
+.meas TRAN Vfilter_pp PP V(FILT) FROM=4.9m TO=5m
+.meas TRAN ILF_rms RMS I(LF) FROM=4.9m TO=5m
+.meas TRAN ICF_rms RMS I(CF) FROM=4.9m TO=5m
+.meas TRAN Idamp_rms RMS I(RD) FROM=4.9m TO=5m
+~~~
+
+The original Ivin_pp measurement now reports filtered source-current ripple; it is directly comparable with the 0.05 A requirement. Ivin_avg is negative by the passive convention. Vfilter_avg shows average filter input voltage at the buck, Vfilter_pp is the total local input voltage ripple, ILF_rms is filter winding stress, ICF_rms is main capacitor stress, and Idamp_rms gives damping-branch current for later resistance loss calculation.
+
+| Quantity | Nominal analytical reference or criterion | New LTspice result |
+|---|---|---|
+| Source ripple | Approx. 12.4 mA pp analytical estimate; requirement 50 mA pp | Pending |
+| Local input-voltage ripple | Approx. 255 mV pp analytical estimate; 300 mV internal allocation excluding ESL | Pending |
+| Mean delivered source current | Approx. 3.47 A | Pending |
+| Main input capacitor RMS current | Approx. 4.25 A | Pending |
+| Output voltage and output ripple | Near SIM-001 values, allowing for added filter voltage drop | Pending |
+
+Inspect separate plots of -I(VIN), V(FILT), I(CF), and I(L1) or V(OUT) over 4.975–5 ms, as well as the full startup trace. A successful nominal result will not establish full-range compliance. The next steps are review of the designer's generated netlist and log, followed by operating corners and tolerance analysis. No new simulation has been executed or verified here.
+
 ## Remaining power stage design
 
 Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 reference netlist execution and waveform verification are complete for the single nominal reference point. Editable schematic construction remains the next step. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
@@ -5301,3 +5376,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.32 draft | Recorded qualitative designer-drawn schematic first run, derived ideal averaged startup overshoot, and documented steady-state plot and measurement procedure. Numerical schematic equivalence pending. |
 | 0.5.33 draft | CALC-054 full averaged model and second-order overshoot derivation, four illustrations, verified schematic-run netlist/log comparison. Saved ASC is stale; reproducible schematic pending. |
 | 0.5.34 draft | Archived the designer's updated SIM-001 editable ASC byte-for-byte and resolved the stale schematic issue. Static source review agrees with previously verified run; no new simulation. |
+| 0.5.35 draft | Prepared SIM-002 damped input filter reference netlist, schematic instructions, five additional measurements and nominal analytical waveform estimates. Editable schematic and simulation pending. |

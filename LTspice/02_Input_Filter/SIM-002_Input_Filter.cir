@@ -1,0 +1,36 @@
+* SIM-002 | Near-ideal asynchronous buck with damped input filter
+* Nominal 36 V / 125 W; generic electrical reference, no real parts.
+.param VIN_DC=36 VOUT_REF=14 FSW=200k
+.param LO=33u CO=68u RLOAD=1.568
+.param DUTY=VOUT_REF/VIN_DC TSW=1/FSW
+VIN IN 0 {VIN_DC}
+LF IN FILT 10u Rser=10m
+CF FILT 0 68u Rser=9.942m
+RD FILT DAMP 0.38
+CD DAMP 0 272u Rser=0
+VCTRL PWM 0 PULSE(0 1 0 1n 1n {DUTY*TSW-1n} {TSW})
+S1 FILT SW PWM 0 SW_IDEAL
+D1 0 SW D_IDEAL
+L1 SW OUT {LO} Rser=0
+C1 OUT 0 {CO} Rser=0
+R1 OUT 0 {RLOAD}
+.model SW_IDEAL SW(Ron=1m Roff=1G Vt=0.5 Vh=0)
+.model D_IDEAL D(Ron=1m Roff=1G Vfwd=0)
+.tran 0 5m 0 20n
+.options plotwinsize=0
+.meas TRAN Vout_avg AVG V(OUT) FROM=4.9m TO=5m
+.meas TRAN Vout_pp PP V(OUT) FROM=4.9m TO=5m
+.meas TRAN IL_avg AVG I(L1) FROM=4.9m TO=5m
+.meas TRAN IL_min MIN I(L1) FROM=4.9m TO=5m
+.meas TRAN IL_max MAX I(L1) FROM=4.9m TO=5m
+.meas TRAN IL_pp PP I(L1) FROM=4.9m TO=5m
+.meas TRAN IC_rms RMS I(C1) FROM=4.9m TO=5m
+.meas TRAN Ivin_avg AVG I(VIN) FROM=4.9m TO=5m
+.meas TRAN Ivin_pp PP I(VIN) FROM=4.9m TO=5m
+.meas TRAN Vout_start_peak MAX V(OUT) FROM=0 TO=1m
+.meas TRAN Vfilter_avg AVG V(FILT) FROM=4.9m TO=5m
+.meas TRAN Vfilter_pp PP V(FILT) FROM=4.9m TO=5m
+.meas TRAN ILF_rms RMS I(LF) FROM=4.9m TO=5m
+.meas TRAN ICF_rms RMS I(CF) FROM=4.9m TO=5m
+.meas TRAN Idamp_rms RMS I(RD) FROM=4.9m TO=5m
+.end
