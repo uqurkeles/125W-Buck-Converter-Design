@@ -30,3 +30,7 @@ idamp_rms = 0.159888510063 A
 | Input capacitor RMS (A) | 4.24666 | 4.23535 | -0.266% |
 
 Nominal source ripple passes the 50 mA requirement; local ripple passes the internal 300 mV allocation. Calculated resistive filter losses: LF 119.8417 mW, CF 178.3412 mW, RD 9.7144 mW, total 307.8973 mW. Startup LF visually exceeds 10 A; exact peak pending. Source file and convergence review pending; no full-range or hardware compliance claim.
+
+## Saved source inspection and next run
+
+The designer pushed SIM-002_Input_Filter.asc in commit d0475668f5715222bd87fec633c843e99de9a657. The saved source contains the intended filter, all component values and 18 measurement directives, including startup LF peak and FILT extrema. Static review completed; new startup results, generated NET and numerical convergence remain pending. Compare 20 ns and 10 ns maximum steps with unchanged circuit parameters and adjacent 100 µs windows as described in the report. No new simulation executed by the assistant.

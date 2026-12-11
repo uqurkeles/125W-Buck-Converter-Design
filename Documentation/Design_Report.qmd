@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.36 draft"
+subtitle: "Engineering Design Report | v0.5.37 draft"
 lang: en
 format:
   typst:
@@ -5362,6 +5362,21 @@ The full-duration screenshot shows local rail ringing around 36 V and a filter i
 
 Nominal source and local ripple results are acceptable in this generic simulation. Full-range compliance, source file reproducibility, timestep refinement, startup, real component behavior, full efficiency and hardware validation remain open. No duty change or actual part selection is made. The designer should push the saved ASC; review the generated netlist and confirm numerical convergence before completing SIM-002.
 
+#### Saved schematic inspection and numerical convergence plan
+
+The designer successfully pushed the updated [SIM-002_Input_Filter.asc](../LTspice/02_Input_Filter/SIM-002_Input_Filter.asc) in commit d0475668f5715222bd87fec633c843e99de9a657. Static inspection of Git blob cd612646aa9ec33e5784fa4dc9df4ef17c99c1f4 confirms the intended connectivity and node labels, 36 V source, 10 µH LF with 10 mΩ series resistance, 68 µF CF with 9.942 mΩ ESR, 0.38 Ω RD, 272 µF CD with explicit zero series resistance, and unchanged nominal buck stage and PWM. The schematic contains all fifteen original measurements and three additional startup measurements. The generated NET and numerical results for the additional startup measurements have not yet been supplied; the saved schematic is consistent with the intended model by static inspection, not by a new execution.
+
+Before closing the nominal simulation, compare the 20 ns maximum integration step with a 10 ns maximum integration step, holding all circuit parameters, initial operating-point settings, total duration and measurement windows constant. The maximum step is a numerical resolution limit, not the switching period or a circuit parameter. At 200 kHz the nominal period is 5 µs; these limits correspond to at least 250 and 500 integration intervals per period, respectively, with smaller adaptive steps as needed. Smaller steps may improve the numerical representation of ripple extrema and RMS currents but do not automatically establish accuracy.
+
+Retain the 18 existing measurements and add the following adjacent-window checks temporarily:
+
+~~~spice
+.meas TRAN Vout_avg_prev AVG V(OUT) FROM=4.8m TO=4.9m
+.meas TRAN Ivin_pp_prev PP I(VIN) FROM=4.8m TO=4.9m
+~~~
+
+Run first at 20 ns, record the log including startup extrema, then change only the transient command from .tran 0 5m 0 20n to .tran 0 5m 0 10n and run again. Compare the previous and final 100 µs windows for settling and compare both runs for timestep sensitivity. For an initial numerical screening, use an illustrative relative difference of at most 1% for peak-to-peak ripple, RMS and startup peak current, and at most 0.1% for average output voltage. These are provisional numerical screening tolerances, not MIT design requirements. Refine further if needed, especially if a result is close to a requirement limit. The designer should keep the nominal schematic at the original 20 ns setting until review determines whether a smaller step is justified. No convergence or startup result is asserted for the new runs.
+
 ## Remaining power stage design
 
 Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 reference netlist execution and waveform verification are complete for the single nominal reference point. Editable schematic construction remains the next step. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
@@ -5461,3 +5476,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.34 draft | Archived the designer's updated SIM-001 editable ASC byte-for-byte and resolved the stale schematic issue. Static source review agrees with previously verified run; no new simulation. |
 | 0.5.35 draft | Prepared SIM-002 damped input filter reference netlist, schematic instructions, five additional measurements and nominal analytical waveform estimates. Editable schematic and simulation pending. |
 | 0.5.36 draft | Recorded SIM-002 designer-supplied nominal log and screenshot evidence, compared analytical estimates, explained ESR steps, added CALC-055 resistive loss and three figures. ASC/NET and convergence review pending. |
+| 0.5.37 draft | Reviewed designer-pushed SIM-002 ASC; documented adjacent-window and timestep-convergence procedure. New startup measurements and generated NET pending. |

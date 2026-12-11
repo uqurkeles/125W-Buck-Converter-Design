@@ -1,6 +1,6 @@
 # SIM-002: Buck converter with damped input filter
 
-Status: designer-supplied nominal schematic run log and screenshots reviewed. Source ripple 12.359 mA pp (nominal pass); ASC/NET and numerical convergence review pending.
+Status: designer-supplied nominal schematic run log and screenshots reviewed. Source ripple 12.359 mA pp (nominal pass); Saved ASC inspected; generated NET, startup measurements and numerical convergence review pending.
 
 ## File arrangement
 - SIM-002_Input_Filter.cir: standalone reference netlist.
@@ -24,3 +24,7 @@ See the design report for the parameter derivation and analytical assumptions. N
 ## 12 December 2026 results
 
 See [Results.md](Results.md) for the fifteen exact log measurements and analytical comparison. Nominal source ripple 12.359 mA pp, local input ripple 240.211 mV pp, filter resistive loss 0.307897 W. The full-duration screenshot suggests a startup LF current above 10 A; measure its exact peak. The designer owns and pushes the saved ASC. Do not mark source reproducibility or full-range verification complete until reviewed.
+
+## Saved source inspection and next run
+
+The designer pushed SIM-002_Input_Filter.asc in commit d0475668f5715222bd87fec633c843e99de9a657. The saved source contains the intended filter, all component values and 18 measurement directives, including startup LF peak and FILT extrema. Static review completed; new startup results, generated NET and numerical convergence remain pending. Compare 20 ns and 10 ns maximum steps with unchanged circuit parameters and adjacent 100 µs windows as described in the report. No new simulation executed by the assistant.
