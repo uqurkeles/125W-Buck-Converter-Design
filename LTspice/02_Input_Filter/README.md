@@ -1,6 +1,6 @@
 # SIM-002: Buck converter with damped input filter
 
-Status: reference netlist and analytical setup prepared. Editable schematic construction and LTspice execution pending.
+Status: designer-supplied nominal schematic run log and screenshots reviewed. Source ripple 12.359 mA pp (nominal pass); ASC/NET and numerical convergence review pending.
 
 ## File arrangement
 - SIM-002_Input_Filter.cir: standalone reference netlist.
@@ -20,3 +20,7 @@ Status: reference netlist and analytical setup prepared. Editable schematic cons
 Nominal prescribed-current harmonic calculation predicts about 12.4 mA pp source ripple, 255 mV local voltage ripple and 4.25 A main input capacitor RMS current. These are analytical estimates, not simulation results. The 50 mA source ripple requirement and 300 mV internal local voltage allocation must be checked in the new run. The ordinary initial operating point precharges the input capacitors, so this run does not test input hot-plug, inrush or 44 V surge survival.
 
 See the design report for the parameter derivation and analytical assumptions. No actual parts selected.
+
+## 12 December 2026 results
+
+See [Results.md](Results.md) for the fifteen exact log measurements and analytical comparison. Nominal source ripple 12.359 mA pp, local input ripple 240.211 mV pp, filter resistive loss 0.307897 W. The full-duration screenshot suggests a startup LF current above 10 A; measure its exact peak. The designer owns and pushes the saved ASC. Do not mark source reproducibility or full-range verification complete until reviewed.

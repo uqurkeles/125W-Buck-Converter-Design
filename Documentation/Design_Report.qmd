@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.35 draft"
+subtitle: "Engineering Design Report | v0.5.36 draft"
 lang: en
 format:
   typst:
@@ -5279,6 +5279,89 @@ The original Ivin_pp measurement now reports filtered source-current ripple; it 
 
 Inspect separate plots of -I(VIN), V(FILT), I(CF), and I(L1) or V(OUT) over 4.975–5 ms, as well as the full startup trace. A successful nominal result will not establish full-range compliance. The next steps are review of the designer's generated netlist and log, followed by operating corners and tolerance analysis. No new simulation has been executed or verified here.
 
+#### SIM-002: Designer's nominal simulation results (12 December 2026)
+
+The designer supplied the schematic screenshot, startup and steady-state waveform screenshots, cursor and RMS readings, and the numerical measurement log in the conversation. LTspice 26.0.1 for Windows ran SIM-002_Input_Filter.net at 02:03:25 local time on 12 December 2026, with the normal solver, trapezoidal integration, 27 °C and disabled waveform compression. The initial operating point converged; elapsed time was 3.579 s. The screenshot shows the intended filter topology, names, values, near-ideal buck stage and all fifteen measurement directives. The previously supplied component dialogs show the specified LF winding resistance and CF ESR. The actual saved ASC, generated NET and RAW have not yet been supplied for independent source inspection. The numerical results below are designer-supplied simulation evidence, not a new run by the assistant.
+
+| Quantity | Analytical estimate | SIM-002 LTspice | Relative difference |
+|---|---:|---:|---:|
+| Source ripple (mA pp) | 12.3965 | 12.3594 | -0.299% |
+| Local input ripple (mV pp) | 255.410 | 240.211 | -5.95% |
+| Delivered source average (A) | 3.47222 | 3.46181 | -0.300% |
+| Input capacitor RMS (A) | 4.24666 | 4.23535 | -0.266% |
+
+The measurements use 4.9–5.0 ms except the output startup maximum (0–1 ms). The source-current requirement is 50 mA peak-to-peak. The nominal simulated 12.3594 mA uses 24.72% of the allowance and leaves 37.6406 mA margin. Relative to SIM-001's 9.570954 A, ripple is reduced by a factor of 774.39, or 57.78 dB expressed as a peak-to-peak amplitude ratio. This is not a single-frequency insertion-loss measurement. Local input ripple is 240.211 mV, below the provisional internal 300 mV allocation. The nominal estimates are close, but the analytical reconstruction prescribes the converter input current and truncates the Fourier series. In the coupled switching simulation the local rail voltage also affects converter current, and discontinuities may produce reconstruction errors in the analytical voltage estimate.
+
+![Nominal simulated source-current ripple and requirement comparison; bars use supplied measurement values.](Figures/sim002-source-ripple-verification.svg){#fig-sim002-ripple-verification width=90%}
+
+The source inductor current screenshot gives cursor values 3.4550072 and 3.4673591 A at 4.680375 and 4.6827834 ms, or 12.351871 mA peak-to-peak by the cursor display. This agrees closely with the automatic measurement. The displayed 415.216 kHz is the reciprocal of the interval between a minimum and maximum, not the switching frequency; the waveform repeats approximately every 5 µs. The filter attenuates the higher switching harmonics, yielding a nearly sinusoidal small AC component superimposed on the mean source current.
+
+The local input voltage screenshot gives cursor values 35.831505 and 36.069328 V, a displayed difference of 237.82352 mV. This is close to, but not a substitute for, the full-window 240.211 mV measurement. The voltage shows steep steps at switch transitions because the ideal capacitor voltage is continuous but its ESR voltage can change rapidly. With a representative current change of 8.9 A,
+
+$$
+\Delta v_{ESR}\approx R_{ESR}\Delta i_C
+=(9.942\times10^{-3})(8.9)=88.48\ \mathrm{mV}.
+$$
+
+![Illustrative local input-voltage waveform with ESR steps at switching transitions, not an extraction of RAW samples.](Figures/sim002-esr-steps.svg){#fig-sim002-esr-steps width=90%}
+
+For the main input capacitor the screenshot integration window is 3.48–4.20 ms, with average current -254.74 nA and RMS current 4.2352 A, close to the final-window measurement. Near-zero average current is consistent with periodic charge balance. A nonzero RMS current causes heat even when the average current is zero. The full transient screenshot shows settled behavior before the final window, but exact adjacent-window and timestep-convergence checks have not yet been performed.
+
+#### CALC-055: Input filter resistive losses from the nominal switching simulation
+
+Using the measured RMS currents and the specified resistive model parameters,
+
+$$
+P_{L_f}=I_{L_f,rms}^{2}R_{DCR}
+=(3.4618158)^2(0.010)=0.119842\ \mathrm W,
+$$
+
+$$
+P_{C_f}=I_{C_f,rms}^{2}R_{ESR}
+=(4.2353468)^2(0.009942)=0.178341\ \mathrm W,
+$$
+
+$$
+P_{R_d}=I_{d,rms}^{2}R_d
+=(0.1598885)^2(0.38)=0.009714\ \mathrm W.
+$$
+
+$$
+\boxed{P_{filter,resistive}=0.307897\ \mathrm W}.
+$$
+
+![Resistive filter-loss breakdown calculated using the supplied simulated RMS currents.](Figures/sim002-filter-loss-breakdown.svg){#fig-sim002-filter-loss-breakdown width=92%}
+
+The main capacitor ESR represents 57.9% of these modeled filter losses, LF winding resistance 38.9%, and RD 3.2%. This motivates careful RMS-current, ESR and thermal screening during component selection. The result omits magnetic core loss, AC winding loss beyond the modeled constant DCR, and other unmodeled parasitics.
+
+| Quantity | SIM-001 | SIM-002 |
+|---|---:|---:|
+| Average output voltage (V) | 13.991075 | 13.957258 |
+| Output ripple (mV pp) | 11.919022 | 11.889458 |
+| Inductor current average (A) | 8.922880 | 8.901313 |
+| Inductor ripple (A pp) | 1.296301 | 1.293167 |
+| Output capacitor RMS (A) | 0.374301 | 0.373399 |
+| Output startup peak (V) | 20.817652 | 20.228348 |
+
+The average winding voltage drop is
+
+$$
+V_{DCR}=I_{s,avg}R_{DCR}
+=3.46181282926(0.010)=34.61813\ \mathrm{mV},
+$$
+
+$$
+V_{FILT,avg}=36-0.03461813=35.96538187\ \mathrm V,
+$$
+
+which agrees with the log. The output reduction of 33.816 mV relative to SIM-001 is not solely the duty-weighted DC drop (about 13.46 mV). The buck is driven by the local rail only during switch ON time. Thus the ON-interval mean of the local rail, rather than its entire-cycle mean, enters the averaged switching-node voltage. Quantifying that correlation requires the waveform or an additional ON-interval measurement; it is not independently verified here. Keep duty fixed for this reference comparison.
+
+#### Startup observation and verification boundary
+
+The full-duration screenshot shows local rail ringing around 36 V and a filter inductor current peak visually above 10 A before settling near 3.46 A. The exact startup current peak has not been measured. The earlier 8 A initial magnetic screening target was based on normal operating current, not startup. Add a separate startup measurement of LF peak current and local rail extrema for later magnetic saturation and startup protection assessment. The simulated output startup peak is 20.228 V; it is not a load-step test and does not establish startup compliance. The ordinary operating point precharges the input capacitors, so the observed transient is caused by enabling the switching load, not a hot-plug inrush test.
+
+Nominal source and local ripple results are acceptable in this generic simulation. Full-range compliance, source file reproducibility, timestep refinement, startup, real component behavior, full efficiency and hardware validation remain open. No duty change or actual part selection is made. The designer should push the saved ASC; review the generated netlist and confirm numerical convergence before completing SIM-002.
+
 ## Remaining power stage design
 
 Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 reference netlist execution and waveform verification are complete for the single nominal reference point. Editable schematic construction remains the next step. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
@@ -5377,3 +5460,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.33 draft | CALC-054 full averaged model and second-order overshoot derivation, four illustrations, verified schematic-run netlist/log comparison. Saved ASC is stale; reproducible schematic pending. |
 | 0.5.34 draft | Archived the designer's updated SIM-001 editable ASC byte-for-byte and resolved the stale schematic issue. Static source review agrees with previously verified run; no new simulation. |
 | 0.5.35 draft | Prepared SIM-002 damped input filter reference netlist, schematic instructions, five additional measurements and nominal analytical waveform estimates. Editable schematic and simulation pending. |
+| 0.5.36 draft | Recorded SIM-002 designer-supplied nominal log and screenshot evidence, compared analytical estimates, explained ESR steps, added CALC-055 resistive loss and three figures. ASC/NET and convergence review pending. |
