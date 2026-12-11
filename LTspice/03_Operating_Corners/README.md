@@ -30,7 +30,11 @@ Add the following directives once:
 .param CFI=if(CASE_ID,60.50u,68u)
 ```
 
-Keep existing 18 measurements, .tran 0 5m 0 20n and .options plotwinsize=0. The final 100 µs contains an integer number of periods at either switching frequency. Run, open the SPICE Error Log and retain the full step mapping and measurement tables. No results yet.
+Keep existing 18 measurements, .tran 0 5m 0 20n and .options plotwinsize=0. The final 100 µs contains an integer number of periods at either switching frequency. Run, open the SPICE Error Log and retain the full step mapping and measurement tables. Designer log reviewed; see Results.csv and Results.md.
 
 ## Review
 Source ripple 50 mA pp; output ripple 100 mV pp; average output voltage 13.58–14.42 V (open-loop screening); CCM via IL_min; worst peak and RMS stress; local input ripple 300 mV internal allocation; startup LF peak and local rail extrema. Other tolerances, realistic loss models, closed-loop transients and surge tests remain pending. See report for assumptions.
+
+## Results
+
+All 12 sampled steady-state cases passed the screening criteria. Worst LF positive startup peak 16.327 A and output startup peak 24.217 V require later design attention. ASC archival pending; no additional run required under the approved scope.

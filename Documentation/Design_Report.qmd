@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.38 draft"
+subtitle: "Engineering Design Report | v0.5.39 draft"
 lang: en
 format:
   typst:
@@ -5426,9 +5426,63 @@ The existing 4.9–5.0 ms measurement window covers 20 periods at 200 kHz and 19
 The previous nominal source ripple was 12.359 mA pp. This sweep is prepared but not yet executed. Results, worst-case extraction and Phase 1 conclusion remain pending.
 
 
+#### PWM pulse-width parameter
+
+The PULSE arguments are initial voltage, high voltage, delay, rise time, fall time, plateau duration and period. The behavioral switch has a 0.5 V threshold and zero hysteresis. For a linear 0–1 V pulse with 1 ns rise and fall, the switch conducts for half the rise time, the entire high plateau and half the fall time. Hence
+
+$$
+t_{on,eff}=T_{on}+\frac{T_{rise}+T_{fall}}{2}=DT_s,
+\qquad T_{on}=DT_s-1\ \mathrm{ns}.
+$$
+
+At 36 V and 200 kHz, the effective ON time is 1.944444 µs and the plateau is 1.943444 µs. This is a behavioral timing adjustment, not a physical gate-drive specification.
+
+#### SIM-003: Measured simulation sweep results (12 December 2026)
+
+The designer supplied the LTspice 26.0.1 measurement log for SIM-003_Operating_Corners.net, started at 02:34:52 local time, elapsed 37.500 s, normal solver, trapezoidal integration and 27 °C. All twelve operating points converged and all eighteen measurement tables were present. The complete supplied numerical measurement set and step mapping are transcribed into [Results.csv](../LTspice/03_Operating_Corners/Results.csv). The steady-state window is 4.9–5.0 ms and startup measurements cover 0–1 ms. The saved ASC and generated NET have not yet been inspected independently. No additional simulation was executed by the assistant.
+
+| Step | Vin (V) | Load (W) | Case | Vout avg (V) | Vout ripple (mV) | Source ripple (mA) | FILT ripple (mV) |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 24 | 50 | 0 | 13.9764 | 8.131 | 5.072 | 99.417 |
+| 2 | 28 | 50 | 0 | 13.9794 | 9.750 | 5.174 | 102.032 |
+| 3 | 36 | 50 | 0 | 13.9833 | 11.933 | 4.949 | 100.113 |
+| 4 | 24 | 125 | 0 | 13.9400 | 8.097 | 12.613 | 241.280 |
+| 5 | 28 | 125 | 0 | 13.9475 | 9.722 | 12.879 | 246.582 |
+| 6 | 36 | 125 | 0 | 13.9573 | 11.890 | 12.360 | 240.211 |
+| 7 | 24 | 50 | 1 | 13.9767 | 11.245 | 7.407 | 111.958 |
+| 8 | 28 | 50 | 1 | 13.9797 | 13.500 | 7.560 | 115.170 |
+| 9 | 36 | 50 | 1 | 13.9836 | 16.527 | 7.237 | 113.041 |
+| 10 | 24 | 125 | 1 | 13.9402 | 11.215 | 18.348 | 270.353 |
+| 11 | 28 | 125 | 1 | 13.9476 | 13.466 | 18.768 | 276.737 |
+| 12 | 36 | 125 | 1 | 13.9574 | 16.469 | 17.969 | 269.333 |
+
+![Source ripple measured in the designer's twelve simulation conditions; dashed line is the 50 mA limit.](Figures/sim003-source-ripple.svg){#fig-sim003-source-ripple width=95%}
+
+All twelve tested conditions satisfy the source ripple and output ripple limits and mean output-voltage screening interval. Minimum steady-state output inductor current is 2.714870 A, confirming CCM in these measurement windows. Maximum source ripple occurs at 28 V/125 W/case 1 (18.768311 mA, 37.54% of the allowance); maximum local rail ripple occurs at the same step (276.737 mV, 92.25% of the provisional internal allocation). The 36 V/125 W nominal case reproduces the earlier SIM-002 results closely. The actual power is not exactly the nominal load label because the circuit is open loop.
+
+| Quantity | Worst measured result | Condition (Vin / nominal load / case) |
+|---|---:|---|
+| Output inductor steady-state peak | 9.751795 A | 36 V / 125 W / 1 |
+| Output inductor ripple | 1.704283 A pp | 36 V / 50 W / 1 |
+| Output capacitor RMS | 0.492119 A | 36 V / 50 W / 1 |
+| Filter inductor RMS | 5.186545 A | 24 V / 125 W / 1 |
+| Main input capacitor RMS | 4.344719 A | 28 V / 125 W / 1 |
+| Damping resistor RMS | 0.183066 A | 28 V / 125 W / 1 |
+| Filter inductor positive startup peak | 16.327263 A | 24 V / 125 W / 1 |
+| Output startup peak | 24.217094 V | 36 V / 50 W / 1 |
+| Local rail startup maximum | 37.545521 V | 36 V / 50 W / 1 |
+| Local rail startup minimum | 21.532373 V | 24 V / 125 W / 1 |
+
+The analytical normal sizing envelope remains more conservative than the sampled steady-state maxima: 10.058 A output inductor peak, 6.140 A filter RMS, 5.8 A input capacitor screening current and 0.65 A output capacitor screening current. Do not reduce design ratings merely because this limited near-ideal sweep yields lower stresses. The 28 V case confirms the importance of examining duty ratios near 0.5 for capacitor RMS current.
+
+The startup positive LF peak exceeds the earlier normal-operation 8 A screening level; this is a distinct transient design risk. The light-load output startup peak is also higher, consistent with weaker resistive damping as load resistance increases. Startup peak values do not establish the absolute maximum current or voltage over arbitrary input connection conditions; only 0–1 ms was measured. No input hot-plug, surge or load-transient compliance is implied. The ideal linear inductor model does not include magnetic saturation. These risks must inform the magnetic design and startup/protection design rather than being treated as passed requirements.
+
+The maximum combined modeled filter resistive loss, calculated as $I_{LF,rms}^2R_{DCR}+I_{CF,rms}^2R_{ESR}+I_{RD,rms}^2R_d$, is 0.463290 W at step 10. This excludes core loss, AC winding loss and other unmodeled losses. The approved targeted sweep has been executed and its results compared with the initial analytical design; native schematic archival and the Phase 1 final handoff remain pending. No new optional test is imposed. Full-range and physical verification remain later-phase tasks.
+
+
 ## Remaining power stage design
 
-Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 and SIM-002 nominal reference stages are complete within the approved screening scope. SIM-003 targeted operating-corner sweep and Phase 1 comparison are pending. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
+Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 and SIM-002 nominal reference stages are complete within the approved screening scope. SIM-003 targeted operating-corner sweep and numerical comparison are complete; saved schematic archival and Phase 1 handoff remain pending. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
 
 # Magnetics and thermal design
 
@@ -5527,3 +5581,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.36 draft | Recorded SIM-002 designer-supplied nominal log and screenshot evidence, compared analytical estimates, explained ESR steps, added CALC-055 resistive loss and three figures. ASC/NET and convergence review pending. |
 | 0.5.37 draft | Reviewed designer-pushed SIM-002 ASC; documented adjacent-window and timestep-convergence procedure. New startup measurements and generated NET pending. |
 | 0.5.38 draft | Approved balanced verification scope, closed nominal SIM-002 with deferred checks explicitly recorded, and prepared 12-condition SIM-003 reference sweep. No new run. |
+| 0.5.39 draft | Recorded all 216 SIM-003 log measurements and comparison, explained PWM threshold timing, flagged startup stresses. Native schematic archival pending. |
