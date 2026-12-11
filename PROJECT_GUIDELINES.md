@@ -50,3 +50,7 @@ Before every commit, inspect the entire changed section and verify all math deli
 ## Scope discipline
 
 Keep each new analytical step focused on the physical principle, derivation, project calculation and design implication. Include necessary diagrams and preserve the teaching explanation in the report, but defer detailed treatment of later-phase topics to their designated phases. Avoid repetitive examples and unrelated theory. Do not remove existing derivations or change the report structure solely to shorten new sections.
+
+## Joint scope decisions and learning pace
+
+Before each principal design or simulation step, explain the proposed sequence, engineering purpose, learning outcome, consequence of skipping or deferring it, and relative priority and approximate designer effort. Recommend a balanced scope, then ask the designer to decide when there is a meaningful tradeoff between learning, verification and time. Do not unilaterally close a checkpoint, waive a test or expand optional analyses. Group useful measurements and parameter sweeps where practical. Prioritize checks that can change design decisions or establish requirements; preserve optional checks as deferred rather than passed, and revisit them if discrepancies, limited margins or material risks arise. Continue to explain the physical origin of important equations and parameters without redundant exercises. A proposed workflow is not an approved change to verification scope until the designer agrees.
