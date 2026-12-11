@@ -37,4 +37,8 @@ Source ripple 50 mA pp; output ripple 100 mV pp; average output voltage 13.58–
 
 ## Results
 
-All 12 sampled steady-state cases passed the screening criteria. Worst LF positive startup peak 16.327 A and output startup peak 24.217 V require later design attention. ASC archival pending; no additional run required under the approved scope.
+All 12 sampled steady-state cases passed the screening criteria. Worst LF positive startup peak 16.327 A and output startup peak 24.217 V require later design attention. Saved ASC reviewed; no additional run required under the approved scope.
+
+## Saved source and phase handoff
+
+The designer pushed the saved SIM-003 ASC in commit 2f09503e8a11da73bd10813d8aa23966626cbfec. Static inspection confirms the intended parameterization, topology and 18 measurements. The previously supplied log is the simulation evidence; no new execution or independent generated NET review. Phase 1 is complete within the agreed preliminary scope. Startup, full efficiency and physical verification remain open.

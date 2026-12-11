@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.39 draft"
+subtitle: "Engineering Design Report | v0.5.40 draft"
 lang: en
 format:
   typst:
@@ -5480,13 +5480,34 @@ The startup positive LF peak exceeds the earlier normal-operation 8 A screening 
 The maximum combined modeled filter resistive loss, calculated as $I_{LF,rms}^2R_{DCR}+I_{CF,rms}^2R_{ESR}+I_{RD,rms}^2R_d$, is 0.463290 W at step 10. This excludes core loss, AC winding loss and other unmodeled losses. The approved targeted sweep has been executed and its results compared with the initial analytical design; native schematic archival and the Phase 1 final handoff remain pending. No new optional test is imposed. Full-range and physical verification remain later-phase tasks.
 
 
+#### Phase 1 handoff: saved SIM-003 source reviewed
+
+The designer pushed SIM-003_Operating_Corners.asc in commit 2f09503e8a11da73bd10813d8aa23966626cbfec (blob 98af98bb93e3b918057fd48643c249ceb6934946). Static inspection confirms the intended topology, node labels, six parameterized component/source fields, three .step directives, derived parameters, fixed passive and semiconductor models, 20 ns maximum timestep and all 18 measurements. This agrees with the intended reference circuit and the designer-supplied log for the twelve-condition sweep. No new simulation or independent generated NET inspection was performed. Phase 1 preliminary design and the approved targeted switching simulations are complete. This is not a claim of full electrical, thermal, control or hardware compliance. Deferred numerical checks remain deferred; the 16.327 A positive input-inductor startup peak and 24.217 V output startup peak remain open design risks.
+
 ## Remaining power stage design
 
-Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 and SIM-002 nominal reference stages are complete within the approved screening scope. SIM-003 targeted operating-corner sweep and numerical comparison are complete; saved schematic archival and Phase 1 handoff remain pending. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
+Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 and SIM-002 nominal reference stages are complete within the approved screening scope. SIM-003 targeted operating-corner sweep, numerical comparison and saved schematic review are complete. Phase 1 is closed within the approved preliminary scope. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
 
 # Magnetics and thermal design
 
-Pending.
+## Proposed Phase 2 work plan (scope to be agreed)
+
+The following content and order are proposed for discussion with the designer. Individual design choices and optional verification scope will be agreed at the relevant step. No Phase 2 calculation or component selection is completed by this plan.
+
+| Section | Content and expected deliverable |
+|---|---|
+| 2.1 Magnetic circuit fundamentals | Flux, field intensity, flux density, permeability, reluctance, Ampere and Faraday laws, flux linkage, inductance, energy storage, air gaps, saturation and DC bias. Derive the equations needed for a gapped inductor. |
+| 2.2 Core materials and geometry | Compare ferrite, distributed-gap powder materials and relevant core geometries. Interpret effective area, path length, volume, window area, AL, B-H curves, saturation versus temperature and loss data. Screen candidate core geometries and material properties; no final procurement or BOM selection. |
+| 2.3 Output inductor | Use the 33 µH nominal target, 26.4 µH minimum effective and conservative normal peak/RMS currents. Determine energy, flux swing and peak flux, turns, gap, conductor area, winding fit, resistance and feasibility. Iterate if constraints are violated. |
+| 2.4 Input filter inductor | Use 10 µH nominal, 8 µH minimum effective, conservative normal current and DCR target. Consider the 16.327 A observed positive startup peak separately from normal operation; evaluate saturation tolerance versus future soft-start/current limiting without declaring that peak a final current rating. |
+| 2.5 Winding and core losses | DC resistance versus temperature, skin and proximity effects, fringing near discrete gaps, AC winding loss and suitable material-dependent core loss model for DC-biased nonsinusoidal excitation. Calculate both inductors' loss estimates across relevant operating corners. |
+| 2.6 Converter loss and efficiency | Combine the Phase 1 semiconductor estimates, magnetic estimates, capacitor ESR, filter damping and allowances for unmodeled losses. Check the 90% requirement as a conditional budget at light and full load; consider nonideal switching-model screening if it changes the design. |
+| 2.7 Thermal design | Ambient and temperature limits, thermal resistances, winding and core heating, semiconductor junction temperature and cooling/heat sinking feasibility. Use coupled electrical-thermal estimates where justified and revisit temperature-dependent losses. |
+| 2.8 Verification and handoff | Compare analytical results with a targeted magnetic field model if useful (FEMM or Maxwell, subject to access), and a nonideal electrical simulation if warranted. Retain uncertainties and physical validation tasks. Deliver provisional manufacturable winding/core specifications, loss/thermal budgets and model inputs for Phase 3. |
+
+The output inductor normal analytical envelope is 10.058 A peak and 9.210 A RMS; the targeted switching sweep observed 9.752 A peak. The input inductor conservative normal envelope is 6.140 A RMS and 6.190 A peak, with a provisional 8 A screening target and 13.265 mΩ hot DCR allocation. The sweep observed 5.187 A RMS and 16.327 A positive startup peak in the first millisecond. These are different operating conditions and evidence levels; the startup peak is not an established worst-case rating. Output inductor startup current was not measured in the approved sweep. Final part numbers, procurement and BOM remain Phase 5 decisions; candidate magnetic geometry and material data are necessary here for physical design calculations. The preliminary winding/core designs must be revisited if actual parts, control or protection change the operating stresses.
+
+Recommended balanced scope: analytical sizing of both inductors, loss and thermal calculations, and a small number of decision-relevant simulations. A full independent magnetic geometry sweep, detailed 3D fringing/thermal analysis and additional convergence runs are optional or later-phase work unless results warrant them. Phase 4 will address soft-start and current limitation; Phase 6 will establish physical performance. The proposed scope is not yet approved.
 
 # Modeling and control
 
@@ -5582,3 +5603,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.37 draft | Reviewed designer-pushed SIM-002 ASC; documented adjacent-window and timestep-convergence procedure. New startup measurements and generated NET pending. |
 | 0.5.38 draft | Approved balanced verification scope, closed nominal SIM-002 with deferred checks explicitly recorded, and prepared 12-condition SIM-003 reference sweep. No new run. |
 | 0.5.39 draft | Recorded all 216 SIM-003 log measurements and comparison, explained PWM threshold timing, flagged startup stresses. Native schematic archival pending. |
+| 0.5.40 draft | Reviewed designer-pushed SIM-003 ASC, closed Phase 1 within approved scope, and recorded proposed Phase 2 learning/design sequence for discussion. No new simulations. |

@@ -20,7 +20,7 @@ I started this project to put the power electronics theory I have been studying 
 
 Preliminary Phase 1 analytical sizing is complete. I am starting with an asynchronous buck converter to keep the gate drive simpler. This choice is provisional until complete loss, thermal and transient verification.
 
-The provisional switching frequency is 200 kHz, output inductance is 33 µH, and input filter inductance is 10 µH. The first generic switching netlist in LTspice/01_Ideal_Buck has been executed and its supplied results verified at the single nominal reference point. Editable schematic construction and remaining simulation stages are pending. Actual component selection remains deferred.
+The provisional switching frequency is 200 kHz, output inductance is 33 µH, and input filter inductance is 10 µH. The three preliminary switching simulation stages are complete within the agreed scope, and their saved schematics and supplied results have been reviewed. The 12-condition targeted sweep met the sampled steady-state screening criteria; startup peaks remain open design risks. Phase 2 magnetic and thermal design is next. Actual component selection and full hardware verification remain deferred.
 
 ## Project files
 
