@@ -1,0 +1,48 @@
+* SIM-003 | Targeted operating corners and ripple sensitivity
+* 12 runs; generic near-ideal power stage, fixed ideal duty per input voltage.
+.step param VIN_DC list 24 28 36
+.step param PLOAD list 50 125
+.step param CASE_ID list 0 1
+.param VOUT_REF=14
+.param RLOAD=VOUT_REF*VOUT_REF/PLOAD
+.param DUTY=VOUT_REF/VIN_DC
+.param FSW=if(CASE_ID,190k,200k)
+.param TSW=1/FSW
+.param LO=if(CASE_ID,26.4u,33u)
+.param LFI=if(CASE_ID,8u,10u)
+.param CFI=if(CASE_ID,60.50u,68u)
+.param CO=68u
+VIN IN 0 {VIN_DC}
+LF IN FILT {LFI} Rser=10m
+CF FILT 0 {CFI} Rser=9.942m
+RD FILT DAMP 0.38
+CD DAMP 0 272u Rser=0
+VCTRL PWM 0 PULSE(0 1 0 1n 1n {DUTY*TSW-1n} {TSW})
+S1 FILT SW PWM 0 SW_IDEAL
+D1 0 SW D_IDEAL
+L1 SW OUT {LO} Rser=0
+C1 OUT 0 {CO} Rser=0
+R1 OUT 0 {RLOAD}
+.model SW_IDEAL SW(Ron=1m Roff=1G Vt=0.5 Vh=0)
+.model D_IDEAL D(Ron=1m Roff=1G Vfwd=0)
+.tran 0 5m 0 20n
+.options plotwinsize=0
+.meas TRAN Vout_avg AVG V(OUT) FROM=4.9m TO=5m
+.meas TRAN Vout_pp PP V(OUT) FROM=4.9m TO=5m
+.meas TRAN IL_avg AVG I(L1) FROM=4.9m TO=5m
+.meas TRAN IL_min MIN I(L1) FROM=4.9m TO=5m
+.meas TRAN IL_max MAX I(L1) FROM=4.9m TO=5m
+.meas TRAN IL_pp PP I(L1) FROM=4.9m TO=5m
+.meas TRAN IC_rms RMS I(C1) FROM=4.9m TO=5m
+.meas TRAN Ivin_avg AVG I(VIN) FROM=4.9m TO=5m
+.meas TRAN Ivin_pp PP I(VIN) FROM=4.9m TO=5m
+.meas TRAN Vout_start_peak MAX V(OUT) FROM=0 TO=1m
+.meas TRAN Vfilter_avg AVG V(FILT) FROM=4.9m TO=5m
+.meas TRAN Vfilter_pp PP V(FILT) FROM=4.9m TO=5m
+.meas TRAN ILF_rms RMS I(LF) FROM=4.9m TO=5m
+.meas TRAN ICF_rms RMS I(CF) FROM=4.9m TO=5m
+.meas TRAN Idamp_rms RMS I(RD) FROM=4.9m TO=5m
+.meas TRAN ILF_start_peak MAX I(LF) FROM=0 TO=1m
+.meas TRAN Vfilter_start_max MAX V(FILT) FROM=0 TO=1m
+.meas TRAN Vfilter_start_min MIN V(FILT) FROM=0 TO=1m
+.end

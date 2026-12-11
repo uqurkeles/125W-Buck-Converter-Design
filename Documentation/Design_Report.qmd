@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.37 draft"
+subtitle: "Engineering Design Report | v0.5.38 draft"
 lang: en
 format:
   typst:
@@ -5377,9 +5377,58 @@ Retain the 18 existing measurements and add the following adjacent-window checks
 
 Run first at 20 ns, record the log including startup extrema, then change only the transient command from .tran 0 5m 0 20n to .tran 0 5m 0 10n and run again. Compare the previous and final 100 µs windows for settling and compare both runs for timestep sensitivity. For an initial numerical screening, use an illustrative relative difference of at most 1% for peak-to-peak ripple, RMS and startup peak current, and at most 0.1% for average output voltage. These are provisional numerical screening tolerances, not MIT design requirements. Refine further if needed, especially if a result is close to a requirement limit. The designer should keep the nominal schematic at the original 20 ns setting until review determines whether a smaller step is justified. No convergence or startup result is asserted for the new runs.
 
+### SIM-003: Targeted operating corners and tolerance screening
+
+Scope decision: the designer approved the balanced option. SIM-002 is closed as a nominal reference based on the supplied 20 ns run and inspected saved schematic. Separate timestep refinement, adjacent-window comparison and independent generated NET review are deferred, not passed. Startup extrema are collected in the SIM-003 sweep rather than a separate run. Revisit numerical checks if results are marginal, inconsistent or relevant to a later design decision.
+
+SIM-003 covers three input voltages (24, 28 and 36 V), two nominal resistive load powers (50 and 125 W), and two component conditions. The 28 V point places ideal duty near 0.5, where input capacitor RMS stress is near its maximum. This is a targeted screening matrix, not an exhaustive independent tolerance sweep.
+
+| Quantity | Nominal case 0 | Ripple-stress case 1 |
+|---|---:|---:|
+| Switching frequency | 200 kHz | 190 kHz |
+| Output inductance | 33 µH | 26.4 µH |
+| Filter inductance | 10 µH | 8 µH |
+| Main input capacitance | 68 µF | 60.50 µF |
+| Main input capacitor ESR | 9.942 mΩ | 9.942 mΩ |
+
+The remaining elements retain the SIM-002 model values, including 68 µF ideal output capacitance, 10 mΩ filter DCR and the 0.38 Ω / 272 µF damping branch. No actual component selection, output capacitor tolerance, semiconductor loss tolerance or temperature sweep is implied.
+
+For a nominal resistive load power $P_{\mathrm{load}}$ at 14 V,
+
+$$
+R_{\mathrm{load}}=\frac{V_{\mathrm{ref}}^2}{P_{\mathrm{load}}}.
+$$
+
+The 50 W and 125 W cases correspond to 3.92 Ω and 1.568 Ω. The actual output power may differ from the nominal load label because the open-loop output voltage differs from 14 V. The ideal duty is recalculated from $D=V_{\mathrm{ref}}/V_g$ at each input voltage: 0.583333, 0.5 and 0.388889 respectively. This is feedforward parameterization, not a feedback controller.
+
+The source, load, switching frequency, output inductance, input inductance and input capacitance are parameterized using three nested .step directives. CASE_ID selects the nominal or combined ripple-stress configuration. For the editable schematic, use Save As from SIM-002 into LTspice/03_Operating_Corners/SIM-003_Operating_Corners.asc. Preserve both earlier simulations. Change VIN value to {VIN_DC}, R1 to {RLOAD}, L1 to {LO}, LF to {LFI}, CF to {CFI}, and VCTRL to PULSE(0 1 0 1n 1n {DUTY*TSW-1n} {TSW}). The 1 ns reduction preserves the threshold-to-threshold ON duration. Keep all 18 measurements and the existing models, transient and compression directives.
+
+~~~spice
+.step param VIN_DC list 24 28 36
+.step param PLOAD list 50 125
+.step param CASE_ID list 0 1
+.param VOUT_REF=14
+.param RLOAD=VOUT_REF*VOUT_REF/PLOAD
+.param DUTY=VOUT_REF/VIN_DC
+.param FSW=if(CASE_ID,190k,200k)
+.param TSW=1/FSW
+.param LO=if(CASE_ID,26.4u,33u)
+.param LFI=if(CASE_ID,8u,10u)
+.param CFI=if(CASE_ID,60.50u,68u)
+~~~
+
+The standalone [reference netlist](../LTspice/03_Operating_Corners/SIM-003_Operating_Corners.cir) contains the same parameterization. Either run that reference or construct and run the editable schematic; duplicate execution is not required merely for this screening step.
+
+![Targeted 12-condition simulation matrix. The nominal 36 V / 125 W point has previous SIM-002 evidence; the new sweep remains pending.](Figures/sim003-operating-matrix.svg){#fig-sim003-operating-matrix width=90%}
+
+The existing 4.9–5.0 ms measurement window covers 20 periods at 200 kHz and 19 periods at 190 kHz. Retain the 20 ns maximum timestep. Review all step measurements in the log and use the step information to associate values with the corresponding conditions, rather than assuming the order. Compare source current ripple against 50 mA pp, output ripple against 100 mV pp and mean output voltage against 13.58–14.42 V as an open-loop screening reference. Check positive minimum output-inductor current for steady CCM; retain peak current, capacitor RMS currents and startup extrema for magnetic and loss calculations. The local 300 mV ripple allocation is an internal criterion. Exact startup behavior and complete efficiency, load-transient and surge requirements remain later-phase work.
+
+The previous nominal source ripple was 12.359 mA pp. This sweep is prepared but not yet executed. Results, worst-case extraction and Phase 1 conclusion remain pending.
+
+
 ## Remaining power stage design
 
-Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 reference netlist execution and waveform verification are complete for the single nominal reference point. Editable schematic construction remains the next step. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
+Preliminary Phase 1 analytical sizing, including the input filter, is complete. SIM-001 and SIM-002 nominal reference stages are complete within the approved screening scope. SIM-003 targeted operating-corner sweep and Phase 1 comparison are pending. Final capacitor sizing, closed-loop transient verification, complete magnetic and system loss calculations, filter stability, surge survival and voltage-stress verification remain pending. All real component selection is deferred to a dedicated later stage.
 
 # Magnetics and thermal design
 
@@ -5477,3 +5526,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.35 draft | Prepared SIM-002 damped input filter reference netlist, schematic instructions, five additional measurements and nominal analytical waveform estimates. Editable schematic and simulation pending. |
 | 0.5.36 draft | Recorded SIM-002 designer-supplied nominal log and screenshot evidence, compared analytical estimates, explained ESR steps, added CALC-055 resistive loss and three figures. ASC/NET and convergence review pending. |
 | 0.5.37 draft | Reviewed designer-pushed SIM-002 ASC; documented adjacent-window and timestep-convergence procedure. New startup measurements and generated NET pending. |
+| 0.5.38 draft | Approved balanced verification scope, closed nominal SIM-002 with deferred checks explicitly recorded, and prepared 12-condition SIM-003 reference sweep. No new run. |
