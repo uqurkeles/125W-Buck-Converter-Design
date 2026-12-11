@@ -20,6 +20,17 @@ Use plain, natural technical English. Write in the first person where it helps e
 
 Commit meaningful changes at the end of each completed step. Update the roadmap and report together. Use issues for unresolved technical questions. Do not commit credentials, proprietary material, copyrighted course handouts or restricted component libraries. Link to original references instead.
 
+
+### Source ownership and synchronization
+
+Use GitHub main as the shared source of truth. The designer owns native engineering source files (LTspice ASC and PLT, MATLAB, Maple and Altium design files). The assistant owns the living report, report figures, roadmap and explicitly separate reference CIR files. Read the designer's pushed source files for review; do not create, replace or upload the designer's local native source paths from the assistant side unless explicitly coordinating an ownership change. Never publish a copy of an untracked local source to the same incoming remote path independently.
+
+Before starting a work session, save the native application files and check git status. With a clean working tree, use git pull --ff-only. At the end of local work, stage the intended source files, commit, then use git pull --rebase and git push. If a conflict occurs, stop and inspect it; do not use force push, reset --hard, or git clean to resolve it automatically. Prefer Git commits for recovery and history over manual backup copies. If a local untracked source also exists on the remote, commit the local source before rebasing; identical additions can be reconciled by Git, while different additions require review.
+
+The assistant must fetch the latest main head before editing, limit commits to the owned paths, and update the branch without force using the expected head. The designer should synchronize before opening or changing files affected by assistant commits. Shared files require explicit handoff rather than concurrent edits.
+
+Keep generated LTspice RAW, LOG and schematic-generated NET files out of routine commits; keep ASC, reference CIR and useful PLT files tracked. When numerical evidence is needed, explicitly retain the small relevant log or netlist (or an extracted measurement summary) in Git, with its run and source provenance. Do not mark a run verified solely because a schematic was pushed. Large waveform data remain local unless deliberately archived.
+
 ## Report layout and derivations
 
 Start the main report on a fresh page after the contents. Give major completed design sections enough visual separation. Do not reduce the report to formulas and summary tables: retain the full reasoning from the design discussion, starting with physical laws, showing algebraic steps and numerical substitutions, and using annotated circuit diagrams and physically consistent waveforms. Clearly label illustrative plots and provisional values. Keep unfinished sections concise until they are studied.

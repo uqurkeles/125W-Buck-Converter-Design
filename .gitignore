@@ -3,9 +3,10 @@
 .quarto_ipynb
 *_files/
 **/Design_Report.pdf
-# Generated LTspice data
+# Generated LTspice data (native ASC, reference CIR and PLT remain tracked)
 *.raw
 *.log
+/LTspice/**/*.net
 # Altium local and generated files
 History/
 __Previews/
