@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.41 draft"
+subtitle: "Engineering Design Report | v0.5.42 draft"
 lang: en
 format:
   typst:
@@ -5649,6 +5649,109 @@ The last input-inductor value is about 6.96 times the normal reference energy. T
 
 For an ideal gap-dominated design, $W\approx B^2 A_e l_g/(2\mu_0)$. To constrain peak flux in a first linear screening, $N\ge LI_{\max}/(B_{\mathrm{allow}}A_e)$; actual turns, permissible flux density, gap, window fit, nonlinear inductance and losses must be iterated using real material data. The next design step is candidate core materials and geometry. No new simulation is required for this fundamentals section; the magnetic model scope remains subject to approval. Learning review and any remaining checks are pending.
 
+## Core materials and geometry
+
+The material must support the 200 kHz working frequency, DC bias, AC flux swing, temperature, copper fit and a manufacturable geometry. A high initial permeability or saturation flux density alone does not establish suitability.
+
+### Ferrite and distributed-gap powder materials
+
+MnZn ferrite is an oxide ceramic with relatively high electrical resistivity, limiting eddy currents caused by changing flux. Its flux density limit is relatively low compared with many metallic alloys and strongly temperature dependent. A discrete gap increases reluctance and provides energy storage but can expose adjacent windings to concentrated fringing fields.
+
+Powder cores consist of magnetic particles separated by low-permeability regions. Their distributed gap generally produces more gradual permeability reduction with DC bias than a conventional discrete-gap ferrite. It reduces concentrated discrete-gap fringing, but does not eliminate leakage fields or core losses. Ordinary powdered iron is inexpensive but can incur substantial high-frequency loss. Sendust (FeSiAl) balances loss and DC bias; MPP (FeNiMo) has low losses and high cost; High Flux (FeNi) is useful when retaining inductance under high bias is important. These relative comparisons are material-family tendencies, not specifications for all grades. Manufacturer reference: [Magnetics, Inductor Core Material and Shape Choices](https://www.mag-inc.com/design/design-guides/inductor-core-material-and-shape-choices), and [Powdered Iron Comparison](https://www.mag-inc.com/products/powder-cores/learn-more-about-powder-cores/powdered-iron-comparison).
+
+![Conceptual eddy-current loops in conductive versus high-resistivity material, and distributed-gap powder structure. The drawings are illustrative, not micrographs.](Figures/core-material-structures.svg){width=95%}
+
+### Actual material data: N87 and N97
+
+The following are TDK material data, not a design selection.
+
+| Property | N87 | N97 |
+|---|---:|---:|
+| Base material | MnZn | MnZn |
+| Initial relative permeability at 25 °C | 2200 | 2300 |
+| Reference flux density at 25 °C (mT) | 490 | 510 |
+| Reference flux density at 100 °C (mT) | 390 | 410 |
+| Published optimum frequency range (kHz) | 25–500 | 25–500 |
+
+The published flux densities are measured at 1200 A/m and 10 kHz. They are not a universally applicable saturation threshold or permissible operating flux density. The N87 reference flux density falls approximately 20% from 25 to 100 °C. Temperature margin and incremental inductance under bias matter.
+
+| Frequency (kHz) | AC peak flux density (mT) | N87 typical loss (kW/m³) | N97 typical loss (kW/m³) |
+|---:|---:|---:|---:|
+| 25 | 200 | 57 | 45 |
+| 100 | 200 | 375 | 300 |
+| 300 | 100 | 390 | 340 |
+| 500 | 50 | 215 | 205 |
+
+All entries are at 100 °C. N97 has lower loss at these listed conditions, but these values are not measurements for the 200 kHz DC-biased triangular excitation of this design. Frequency and flux amplitude change together between several rows, so these rows cannot isolate frequency dependence. Core-loss calculation will use suitable material data and waveform treatment in Section 2.5. See [TDK N87 material data, p. 2](https://www.tdk-electronics.tdk.com/blob/528882/download/3/pdf-n87.pdf) and [TDK N97 material data, p. 2](https://www.tdk-electronics.tdk.com/download/528886/f7953b4caf14b9c4a15e34b60fb09812/pdf-n97.pdf).
+
+### Geometry and datasheet interpretation
+
+E/EE geometries allow bobbin winding and discrete gapping; ETD uses a round center post, PQ provides a compact form, RM and pot cores enclose more of the winding and toroids have a closed magnetic path with potentially low external field but more difficult winding. These are tendencies: actual window, mean turn length, shape, thermal path and gap arrangement must be checked.
+
+| Parameter | Unit | Interpretation |
+|---|---|---|
+| $A_e$ | mm² | Effective cross section for the equivalent magnetic path |
+| $A_{\min}$ | mm² | Narrowest cross section; local flux density may be higher |
+| $A_w$ | mm² | Window area, defined consistently with winding arrangement |
+| $l_e$ | mm | Effective magnetic path |
+| $V_e$ | mm³ | Effective core volume |
+| $A_L$ | nH/turn² | Inductance factor of a specified core set |
+| $\mu_i$ | dimensionless | Initial material permeability |
+| $\mu_e$ | dimensionless | Effective core-set permeability, including geometry and gap |
+| $P_v$ | W/m³ | Volume-specific core loss |
+| MLT | mm | Mean length per turn |
+
+![Illustrative E-core cross-section identifying the magnetic cross-section, winding windows and magnetic path.](Figures/core-geometry-parameters.svg){width=80%}
+
+The narrow region has higher flux density for the same flux, $B=\Phi/A$. For representative uniform loss, $P_{\mathrm{core}}\approx P_vV_e$. The winding must fit after insulation, bobbin and packing allowances: $NA_{\mathrm{Cu}}\le K_u A_w$, with the window definition consistent with turns crossing that window. MLT also determines winding resistance through total conductor length.
+
+The inductance factor follows from Section 2.1:
+
+$$
+A_L=\frac{L}{N^2}=\frac{1}{\mathcal R_m},\qquad L=A_LN^2.
+$$
+
+For a real core set, effective permeability is approximately related by
+
+$$
+A_L=\frac{\mu_0\mu_e A_e}{l_e}.
+$$
+
+The manufacturer-specified factor reflects real geometry and gapping at the stated measurement conditions; it is not the same as material permeability and does not establish high-current inductance. For powder cores, use bias and temperature curves together with the initial factor to estimate incremental inductance using the manufacturer's applicable measurement definition.
+
+### CALC-057: Datasheet reading and preliminary candidate screening
+
+Three actual TDK geometries are compared for numerical orientation; no procurement part number or final choice is made.
+
+| Core set | $A_e$ (mm²) | $A_{\min}$ (mm²) | $l_e$ (mm) | $V_e$ (mm³) |
+|---|---:|---:|---:|---:|
+| ETD 39/20/13 | 125 | 123 | 92.2 | 11500 |
+| PQ 35/35 | 171 | 161 | 79.7 | 13650 |
+| E 42/21/20 | 234 | 229 | 97 | 22700 |
+
+Sources: [TDK ETD 39/20/13](https://www.tdk-electronics.tdk.com/inf/80/db/fer/etd_39_20_13.pdf), [TDK PQ 35/35](https://www.tdk-electronics.tdk.com/inf/80/db/fer/pq_35_35.pdf), [TDK E 42/21/20](https://www.tdk-electronics.tdk.com/inf/80/db/fer/e_42_21_20.pdf), all p. 2. Larger cross-section can reduce flux density or turns requirements, but usually entails a larger core, and core loss also depends on volume and excitation. The actual bobbin window and MLT have not yet been verified.
+
+The E42/21/20 N87 core set offers a nominal ungapped factor of 5200 nH/turn² and approximate factors 1029, 603, 354 and 259 nH/turn² for 0.25, 0.50, 1.00 and 1.50 mm center gaps. The factor applies to one gapped and one ungapped half as specified by the manufacturer. For the ETD39 N87 core set with 1 mm specified gap, the listed approximate factor is 196 nH/turn². This yields a 33 µH reference turns count
+
+$$
+N=\sqrt{\frac{33\times10^{-6}}{196\times10^{-9}}}=12.976.
+$$
+
+At 13 turns the small-signal nominal estimate is
+
+$$
+L=(196\times10^{-9})(13)^2=33.124\ \mu\mathrm H.
+$$
+
+Using the conservative output current envelope of 10.058 A, this linear estimate gives
+
+$$
+B_{\mathrm{pk}}=\frac{33.124\times10^{-6}\times10.058}{13\times125\times10^{-6}}
+\approx0.205\ \mathrm T.
+$$
+
+This is a datasheet-reading example, not an approved winding or core design. Bias, gap tolerance, actual allowable flux, window fit, fringing and losses are pending. The output inductor's substantial AC excitation motivates screening gapped N87/N97 ferrite first. The input inductor's smaller steady-state ripple and 16.327 A observed startup peak motivate comparing a gapped ferrite against a distributed-gap alloy powder core. The startup peak is not an approved final rating. No powder core size is yet selected; DC bias and loss curves must be checked before ranking candidates. The next step is output-inductor sizing, including energy/area product, turns/gap and conductor fit. No additional simulation performed.
+
 # Modeling and control
 
 Pending. The averaged converter model, transfer functions, compensator and stability over the operating range will be developed here.
@@ -5745,3 +5848,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.39 draft | Recorded all 216 SIM-003 log measurements and comparison, explained PWM threshold timing, flagged startup stresses. Native schematic archival pending. |
 | 0.5.40 draft | Reviewed designer-pushed SIM-003 ASC, closed Phase 1 within approved scope, and recorded proposed Phase 2 learning/design sequence for discussion. No new simulations. |
 | 0.5.41 draft | Added magnetic circuit fundamentals, linear energy reference CALC-056, illustrative magnetic diagrams and gap sensitivity. No core choice, simulation or hardware verification. PDF rendering pending. |
+| 0.5.42 draft | Added material families, verified manufacturer material and geometry data, datasheet-reading guidance, CALC-057 and two illustrations. Candidate screening only; no final selection or simulation. |
