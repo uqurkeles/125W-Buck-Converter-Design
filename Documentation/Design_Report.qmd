@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.44 draft"
+subtitle: "Engineering Design Report | v0.5.45 draft"
 lang: en
 format:
   typst:
@@ -5953,6 +5953,94 @@ $$
 
 Normal conditional 50 mA p-p ripple corresponds to linear local flux swings of 0.786 and 0.407 mT in ETD29 and ETD39 respectively. Normal AC current is small relative to DC, so simpler conductors may be viable, but AC excess, fringing, core loss and startup still require evaluation. ETD39 DG is recommended for further screening only; smaller ETD29 depends on verified inrush control, while powder has higher zero-bias inductance and less copper budget margin. No final selection, procurement, new simulation or physical test. Next: copper and core losses for both inductors.
 
+
+## Copper and core losses
+
+The working magnetic candidates remain output ETD39 N87, 17 turns, 2 mm gap, 34 × 0.30 mm bare strands and input ETD39 DG N87, 10 turns, 8 × 0.50 mm bare strands. No final winding or core decision is made. The temperature example is 100 °C, not a solved thermal equilibrium.
+
+### CALC-064: DC and isolated-conductor AC resistance
+
+For periodic current with zero-mean ripple, the transport-current loss is
+
+$$
+P_\mathrm{transport}=I_\mathrm{DC}^2R_\mathrm{DC}+\sum_{n=1}^{\infty}I_{n,\mathrm{rms}}^2R_\mathrm{AC}(nf_s).
+$$
+
+With triangular ripple, RMS ripple is peak-to-peak ripple divided by sqrt(12). For output 1.723 A pp gives 0.4974 A RMS. Combining this with the independent 9.210 A RMS design envelope gives illustrative DC loss 1.0149 W and ripple loss at uniform resistance 2.969 mW using 12 mΩ, total 1.018 W. This arithmetic decomposition is not one measured operating corner. For the input, 6.140 A RMS and 11.397 mΩ give 0.430 W. The conditional 50 mA pp ripple has AC RMS at most 25 mA (not necessarily triangular).
+
+$$
+\delta=\sqrt{\rho/(\pi f\mu_0)},\qquad
+\frac{R_\mathrm{AC}}{R_\mathrm{DC}}\simeq1+\frac{1}{48}(r/\delta)^4.
+$$
+
+Skin depth is 0.1478 mm at 20 °C and 0.1694 mm at 100 °C, 200 kHz. The second expression is a low-frequency isolated round wire approximation, not the resistance of a strand bundle or multilayer winding.
+
+| Diameter (mm) | Radius / hot skin depth | Approximate isolated resistance ratio |
+|---:|---:|---:|
+| 0.20 | 0.590 | 1.003 |
+| 0.30 | 0.885 | 1.013 |
+| 0.50 | 1.476 | 1.099 |
+
+The last case is outside the small-radius regime and is only indicative; higher harmonics require an exact internal impedance or numerical solution. If all ripple RMS current were represented by a single 200 kHz component, the isolated output excess is 0.038 mW, and input excess at 25 mA RMS about 0.00070 mW. These are single-frequency illustrations, not rigorous upper bounds. For an ideal asymmetric triangular waveform with rise fraction D, harmonic current RMS can be obtained from the Fourier coefficients:
+
+$$
+I_{n,\mathrm{rms}}=\frac{\Delta I_{pp}|\sin(\pi nD)|}{\sqrt{2}\pi^2n^2D(1-D)}.
+$$
+
+### CALC-065: Proximity and gap-field sensitivity
+
+External AC fields cause eddy-current redistribution even when a strand carries mostly DC. Neighboring turns and gap fringing generate a combined field; treating them as independent additive loss terms may double count or neglect field cross terms. Ordinary parallel wires do not guarantee equal AC sharing; individually insulated and transposed strands are required for true Litz behavior. A Dowell-type 1D layer model can screen appropriate layered geometry, but is unreliable for an isolated localized gap field; use actual winding cross section and frequency-dependent field analysis instead.
+
+For a long round wire in a spatially uniform transverse sinusoidal external field with peak amplitude Bext and sufficiently small radius relative to skin depth, Faraday induction gives axial E proportional to transverse coordinate x times dB/dt. Integrating E squared / resistivity over the section (and averaging over time) yields
+
+$$
+\frac{P_\mathrm{prox}}{\ell}\simeq\frac{\pi d^4(2\pi f)^2 B_\mathrm{ext,pk}^2}{128\rho}.
+$$
+
+This is a weak-skin, uniform-field sensitivity model, excluding self-field and transport-current loss. For the provisional output 34 strands, 1.173 m wound length per strand (excluding leads), 0.30 mm diameter, 200 kHz, 100 °C:
+
+| Assumed transverse AC peak field (mT) | Illustrative excess loss (W) |
+|---:|---:|
+| 0.1 | 0.00553 |
+| 0.5 | 0.138 |
+| 1.0 | 0.553 |
+
+![Uniform external-field winding-loss sensitivity, not a simulated gap field.](Figures/magnetic-proximity-sensitivity.svg){width=90%}
+
+No field magnitude in this table is a prediction for the real winding. The relevant field is transverse AC field at the copper, not the core DC flux density. Near-gap field is nonuniform; even the weak-skin approximation is marginal at 0.30 mm and not sufficient for 0.50 mm strands. Actual field, winding distance from gap, layering, strand distribution, terminations, AC sharing and insulation remain open. Gap keep-out, distributed discrete gaps and moving turns away from concentrated field are candidates to evaluate against fit and resistance. Verify by Maxwell eddy-current/transient field solution and ultimately impedance/loss measurements. Do not include an arbitrary sensitivity result in the validated loss budget.
+
+### CALC-066: Core-loss screening with Steinmetz and triangular flux
+
+Hysteresis area times frequency gives volumetric cycle loss; dynamic effects also contribute. The empirical sinusoidal Steinmetz model uses AC amplitude (half peak-to-peak), not DC bias or total peak B:
+
+$$
+P_v=k f^\alpha \hat B^\beta,\qquad P_\mathrm{core}=P_v V_e.
+$$
+
+From Faraday law the output nominal at 36 V, 14 V, 200 kHz and 125 mm² gives ΔB=20.13 mT pp, amplitude 10.065 mT; DC bias is about 139.6 mT. The input conditional 50 mA pp at 10 µH, 10 turns and 125 mm² gives ΔB=0.4 mT pp, amplitude 0.2 mT. Both effective volumes are 11500 mm³ = 1.15e-5 m³.
+
+[TDK N87 material datasheet](https://www.tdk-electronics.tdk.com/blob/528882/download/3/pdf-n87.pdf), p. 2, typical data at 100 °C: 57 kW/m³ at 25 kHz, 200 mT; 375 at 100 kHz, 200 mT; 390 at 300 kHz, 100 mT; 215 at 500 kHz, 50 mT. Fitting the first three in log space gives alpha=1.35893, beta=2.09727 and normalized reference 375 kW/m³ at 100 kHz, 200 mT. It predicts 182.5 rather than 215 kW/m³ for the fourth point. Extrapolation to 25 mT at 100 kHz predicts 4.79 kW/m³ versus approximately 1.3 read from p. 5. A second illustrative low-amplitude fit from approximate p. 5 readings of 1.3 and 8 kW/m³ at 100 kHz, 25 and 50 mT respectively, plus 215 kW/m³ at 500 kHz, 50 mT, gives alpha=2.04494 and beta=2.62149. Neither fit is a vendor coefficient set or validated at the actual very small swing.
+
+To account for nonsinusoidal flux, the no-minor-loop iGSE waveform ratio relative to the sinusoidal prediction, for a two-slope triangle with rise fraction D, is
+
+$$
+F(D)=\frac{D^{1-\alpha}+(1-D)^{1-\alpha}}{\pi^\alpha\langle|\cos\theta|^\alpha\rangle}.
+$$
+
+Reference: [Venkatachalam et al., COMPEL 2002](https://doi.org/10.1109/CIPE.2002.1196712). Normalized ratio follows by comparing the cycle average of absolute flux slope to the sine with identical swing and frequency. At D=14/36 the two fits give 0.952 and 0.846. The output illustrative core losses are 19.9 and 4.8 mW respectively. The input sinusoidal extrapolations would give 5.65 and 0.196 µW, far below the range of fit; these are mathematical extrapolations only and must not serve as physical loss estimates. Small-signal biased permeability/loss data or measurement and actual waveform are needed. Both fits ignore DC bias dependence, localized gap flux and temperature variation; the two results are not uncertainty bounds. A loss-temperature iteration, verified material model and actual winding geometry are required. No new simulation or physical measurement was made.
+
+### Preliminary magnetic loss register
+
+| Quantity | Output | Input |
+|---|---:|---:|
+| Uniform resistance RMS loss (W) | 1.018 | 0.430 |
+| Isolated skin excess (single-frequency example) | 0.038 mW | 0.00070 mW |
+| Core loss model indication | 4.8–19.9 mW (two extrapolations) | Not established |
+| Proximity and fringing | Open | Open |
+| Actual total loss | Open | Open |
+
+The combined baseline copper reference is 1.448 W, not total magnetic loss. For the subsequent efficiency budget, add only separately modeled excess losses without counting baseline DCR or previously allocated filter loss twice. Keep unresolved proximity, core and thermal loss explicit. Next: Section 2.6 loss budget and efficiency.
+
 # Modeling and control
 
 Pending. The averaged converter model, transfer functions, compensator and stability over the operating range will be developed here.
@@ -6052,3 +6140,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.42 draft | Added material families, verified manufacturer material and geometry data, datasheet-reading guidance, CALC-057 and four illustrations. Candidate screening only; no final selection or simulation. |
 | 0.5.43 draft | Added CALC-058–060, preliminary output inductor area-product, turns/gap, flux, conductor and DCR screening; four figures. Candidate only; loss, thermal and physical verification pending. |
 | 0.5.44 draft | Added CALC-061–063 startup screening, ferrite and powder core candidates, conductor/DCR comparison and two figures. Candidate only; inrush, bias, loss and thermal verification pending. |
+| 0.5.45 draft | Added CALC-064–066 transport copper, isolated skin, proximity sensitivity and core-loss model screening. Preliminary loss register; no actual total magnetic loss, simulation or thermal verification. |
