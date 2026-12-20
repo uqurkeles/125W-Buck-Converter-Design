@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.42 draft"
+subtitle: "Engineering Design Report | v0.5.43 draft"
 lang: en
 format:
   typst:
@@ -5758,6 +5758,134 @@ $$
 
 This is a datasheet-reading example, not an approved winding or core design. Bias, gap tolerance, actual allowable flux, window fit, fringing and losses are pending. The output inductor's substantial AC excitation motivates screening gapped N87/N97 ferrite first. The input inductor's smaller steady-state ripple and 16.327 A observed startup peak motivate comparing a gapped ferrite against a distributed-gap alloy powder core. The startup peak is not an approved final rating. No powder core size is yet selected; DC bias and loss curves must be checked before ranking candidates. The next step is output-inductor sizing, including energy/area product, turns/gap and conductor fit. No additional simulation performed.
 
+## Output inductor design
+
+### CALC-058: Area product and candidate geometry
+
+The Phase 1 nominal/minimum inductance is 33/26.4 µH, nominal/minimum switching frequency is 200/190 kHz, nominal and maximum normal ripple are 1.296/1.723 A pp, and the conservative normal peak and RMS current envelope is 10.058/9.210 A. The linear energy reference is 1.669 mJ (CALC-056). Startup current has not been established. First-pass screening assumptions are $B_{\mathrm{allow}}=0.20$ T, $J=4$ A/mm² and copper window utilization $K_u=0.30$; these are not final magnetic or thermal limits.
+
+From the flux density constraint, $N\ge LI_{\max}/(B_{\mathrm{allow}}A_e)$. From current density, $A_{\mathrm{Cu}}\ge I_{\mathrm{rms}}/J$. The copper must fit within the consistently defined single winding window, $NA_{\mathrm{Cu}}\le K_uA_w$. Combining these constraints yields
+
+$$
+A_p=A_e A_w\ge \frac{LI_{\max}I_{\mathrm{rms}}}{B_{\mathrm{allow}}JK_u}
+=\frac{33\times10^{-6}(10.058)(9.210)}{0.20(4\times10^6)(0.30)}
+=1.27372\times10^{-8}\ \mathrm{m^4}
+=12737\ \mathrm{mm^4}.
+$$
+
+This equals 1.274 cm⁴ and is an ideal first-pass magnetic and packing constraint, not a loss or thermal feasibility proof.
+
+| Core geometry | Effective area (mm²) | Coil former winding area (mm²) | Mean turn length (mm) | Area product (mm⁴) |
+|---|---:|---:|---:|---:|
+| ETD39/20/13 | 125 | 178 | 69 | 22250 |
+| PQ35/35 | 171 | 158 | 76 | 27018 |
+| E42/21/20 | 234 | 172 | 100 | 40248 |
+
+Coil former data: [TDK ETD39/20/13 pp. 2, 4](https://www.tdk-electronics.tdk.com/inf/80/db/fer/etd_39_20_13.pdf), [TDK PQ35/35 pp. 2–3](https://www.tdk-electronics.tdk.com/inf/80/db/fer/pq_35_35.pdf), [TDK E42/21/20 pp. 2, 4](https://www.tdk-electronics.tdk.com/inf/80/db/fer/e_42_21_20.pdf). Use the manufacturer coil former winding cross section rather than summing both E-core windows. All three pass this screening. ETD39 N87 is a candidate for iteration because of the lower effective core volume and mean turn length among this set; PQ35 and E42 remain alternatives. No final part or purchase decision is made.
+
+![Area product constraint from magnetic cross section and winding window, with candidate area products compared against the screening minimum.](Figures/output-inductor-area-product.svg){width=95%}
+
+### CALC-059: Turns, gap and flux density
+
+Using the actual ETD39 minimum cross section of 123 mm² rather than 125 mm² effective area for a first local flux check,
+
+$$
+N_{\min}=\frac{33\times10^{-6}(10.058)}{0.20(123\times10^{-6})}=13.49.
+$$
+
+The initial nominal winding thus needs at least 14 turns under this provisional constraint. The manufacturer lists approximate inductance factors of 326, 196 and 115 nH/turn² at 0.5, 1.0 and 2.0 mm gap respectively ([TDK ETD39 catalogue](https://www.tdk-electronics.tdk.com/en/529378/products/product-catalog/ferrites-and-accessories/er-etd-eq-cores-and-accessories-/search-results-er-etd-eq-cores-and-accessories?so=%7B%22orderingCode%22%3A%22B66363%2A%22%7D)). For the 2 mm gap,
+
+$$
+N=\sqrt{33000/115}=16.94\ \rightarrow17,
+\qquad L=115(17)^2=33235\ \mathrm{nH}.
+$$
+
+| Gap | Turns | Nominal small-signal estimate (µH) | Linear peak B at minimum section (mT) |
+|---:|---:|---:|---:|
+| 1 mm | 13 | 33.124 | 208.4 |
+| 2 mm | 17 | 33.235 | 159.9 |
+
+The 13-turn option exceeds the 200 mT screening target. The 17-turn, 2 mm candidate is carried forward provisionally. Its required factor is 114.19 nH/turn² for exactly 33 µH. The minimum effective factor in operation is 91.35 nH/turn² for 26.4 µH with 17 turns. Applying an illustrative 20% reduction to the 33.235 µH small-signal estimate gives 26.588 µH; this is not evidence that all real tolerance, bias and temperature reductions fit within 20%. The catalogue lists 2.00 ±0.05 mm gap, not a guaranteed high-current AL tolerance.
+
+Neglecting fringing, the gap-dominated relation predicts
+
+$$
+l_g\approx\frac{\mu_0N^2 A_e}{L}=1.366\ \mathrm{mm}.
+$$
+
+Subtracting the ideal equivalent ferrite path term $92.2/2200$ mm gives about 1.324 mm. The actual published 2 mm gap has a substantially larger effective permeance than this uniform-area approximation would imply. Fringing expands the effective gap cross section and reduces reluctance compared with the uniform model; actual core geometry, permeability and measurement conditions also influence the difference. Use the catalogue factor as the present reference; verify the actual field and inductance later.
+
+![Conceptual gap field comparison: uniform-area idealization versus fringing.](Figures/output-inductor-gap-fringing.svg){width=85%}
+
+Peak normal linear flux density at the minimum section is
+
+$$
+B_{\max}=\frac{33.235\times10^{-6}(10.058)}{17(123\times10^{-6})}=0.15986\ \mathrm T.
+$$
+
+At the same current an illustrative +20% inductance sensitivity gives 0.19184 T; positive tolerance is not established. The nominal-area flux swing from Faraday's law is
+
+$$
+\Delta B_{pp}=\frac{V_o(1-V_o/V_g)}{f_sNA_e}
+=\frac{14(1-14/36)}{200000(17)(125\times10^{-6})}
+=20.13\ \mathrm{mT}.
+$$
+
+At 36 V, 14.42 V, 190 kHz and minimum cross section, the ideal volt-second swing is 21.76 mT pp. Nominal linear flux density at 125 W is approximately 139.6 mT DC with 20.13 mT pp excursion. Peak flux matters for saturation; flux swing, waveform and DC bias matter for loss. Half the peak-to-peak swing is the AC amplitude, not the total peak flux. Core loss and temperature remain pending Section 2.5 onward.
+
+![Nominal linear flux waveform at 36 V, 14 V, 125 W and 200 kHz.](Figures/output-inductor-flux.svg){width=90%}
+
+### CALC-060: Preliminary copper area, winding fit and resistance
+
+The illustrative RMS current-density target gives
+
+$$
+A_{\mathrm{Cu,min}}=\frac{9.210}{4}=2.3025\ \mathrm{mm^2}.
+$$
+
+A single round bare conductor would be about 1.712 mm diameter. At 200 kHz and 20 °C, assuming copper resistivity $1.724\times10^{-8}$ Ω m and relative permeability near unity,
+
+$$
+\delta=\sqrt{\frac{2\rho}{2\pi f_s\mu_0}}=0.1478\ \mathrm{mm}.
+$$
+
+Skin depth constrains AC conductor behavior but does not alone decide optimum wire because the output current has a large DC component, modest ripple and proximity/fringing fields. Compare illustrative copper constructions: 12 x 0.50 mm (2.356 mm²), 34 x 0.30 mm (2.403 mm²) and 75 x 0.20 mm (2.356 mm²). Actual strand enamel, bundle shape, twisting/transposition, termination and packing must be verified before selection. A 34 x 0.30 mm candidate provides $J=9.210/2.403=3.83$ A/mm², and bare copper utilization
+
+$$
+K_{\mathrm{Cu}}=\frac{17(2.4033)}{178}=0.2295.
+$$
+
+This is below the provisional 30% copper utilization target. It is not proof of physical fit; insulated bundle diameter, available winding width/height, gap keep-out and achievable layer arrangement must be checked on actual winding drawings. Using the manufacturer's 69 mm mean turn length and an illustrative 0.10 m total termination allowance,
+
+$$
+l_{\mathrm{Cu}}\approx17(0.069)+0.10=1.273\ \mathrm m.
+$$
+
+With 20 °C copper resistivity 0.01724 Ω mm²/m,
+
+$$
+R_{20}=\frac{0.01724(1.273)}{2.4033}=9.13\ \mathrm{m\Omega}.
+$$
+
+Using temperature coefficient 0.00393/K and an illustrative 100 °C winding temperature,
+
+$$
+R_{100}=R_{20}[1+0.00393(100-20)]
+=12.00\ \mathrm{m\Omega}.
+$$
+
+The uniform-resistance RMS loss reference at the envelope current is
+
+$$
+P_{\mathrm{Cu,base}}=(9.210)^2(12.00\times10^{-3})=1.018\ \mathrm W.
+$$
+
+The separate AC-resistance excess due to skin, proximity and fringing and actual winding temperature are not included. This is an initial baseline, not a measured DCR or final loss. Actual strand count is a representative construction, not an ordered component.
+
+![Comparison of geometrically equivalent copper areas for single round wire and example strand constructions; only the bare cross sections are represented.](Figures/output-inductor-wire-strands.svg){width=95%}
+
+The working candidate is ETD39 N87, approximate 2 mm specified gap, 17 turns, 33.235 µH small-signal nominal reference, 159.9 mT normal linear local peak, approximately 2.40 mm² copper and 9.13 mΩ estimated cold DCR. This is a candidate only. Bias, actual tolerance, winding fit, transient current rating, core/winding loss and thermal performance remain open. No native design file, simulation or physical test was created. User review and decision are pending before the final design; the next section is the input filter inductor.
+
 # Modeling and control
 
 Pending. The averaged converter model, transfer functions, compensator and stability over the operating range will be developed here.
@@ -5855,3 +5983,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.40 draft | Reviewed designer-pushed SIM-003 ASC, closed Phase 1 within approved scope, and recorded proposed Phase 2 learning/design sequence for discussion. No new simulations. |
 | 0.5.41 draft | Added magnetic circuit fundamentals, linear energy reference CALC-056, illustrative magnetic diagrams and gap sensitivity. No core choice, simulation or hardware verification. PDF rendering pending. |
 | 0.5.42 draft | Added material families, verified manufacturer material and geometry data, datasheet-reading guidance, CALC-057 and four illustrations. Candidate screening only; no final selection or simulation. |
+| 0.5.43 draft | Added CALC-058–060, preliminary output inductor area-product, turns/gap, flux, conductor and DCR screening; four figures. Candidate only; loss, thermal and physical verification pending. |
