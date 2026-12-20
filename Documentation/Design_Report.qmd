@@ -5684,6 +5684,8 @@ The published flux densities are measured at 1200 A/m and 10 kHz. They are not a
 
 All entries are at 100 °C. N97 has lower loss at these listed conditions, but these values are not measurements for the 200 kHz DC-biased triangular excitation of this design. Frequency and flux amplitude change together between several rows, so these rows cannot isolate frequency dependence. Core-loss calculation will use suitable material data and waveform treatment in Section 2.5. See [TDK N87 material data, p. 2](https://www.tdk-electronics.tdk.com/blob/528882/download/3/pdf-n87.pdf) and [TDK N97 material data, p. 2](https://www.tdk-electronics.tdk.com/download/528886/f7953b4caf14b9c4a15e34b60fb09812/pdf-n97.pdf).
 
+![Temperature comparison of the TDK reference flux densities at the specified 1200 A/m and 10 kHz measurement conditions.](Figures/core-material-temperature.svg){width=90%}
+
 ### Geometry and datasheet interpretation
 
 E/EE geometries allow bobbin winding and discrete gapping; ETD uses a round center post, PQ provides a compact form, RM and pot cores enclose more of the winding and toroids have a closed magnetic path with potentially low external field but more difficult winding. These are tendencies: actual window, mean turn length, shape, thermal path and gap arrangement must be checked.
@@ -5731,7 +5733,11 @@ Three actual TDK geometries are compared for numerical orientation; no procureme
 
 Sources: [TDK ETD 39/20/13](https://www.tdk-electronics.tdk.com/inf/80/db/fer/etd_39_20_13.pdf), [TDK PQ 35/35](https://www.tdk-electronics.tdk.com/inf/80/db/fer/pq_35_35.pdf), [TDK E 42/21/20](https://www.tdk-electronics.tdk.com/inf/80/db/fer/e_42_21_20.pdf), all p. 2. Larger cross-section can reduce flux density or turns requirements, but usually entails a larger core, and core loss also depends on volume and excitation. The actual bobbin window and MLT have not yet been verified.
 
-The E42/21/20 N87 core set offers a nominal ungapped factor of 5200 nH/turn² and approximate factors 1029, 603, 354 and 259 nH/turn² for 0.25, 0.50, 1.00 and 1.50 mm center gaps. The factor applies to one gapped and one ungapped half as specified by the manufacturer. For the ETD39 N87 core set with 1 mm specified gap, the listed approximate factor is 196 nH/turn². This yields a 33 µH reference turns count
+The E42/21/20 N87 core set offers a nominal ungapped factor of 5200 nH/turn² and approximate factors 1029, 603, 354 and 259 nH/turn² for 0.25, 0.50, 1.00 and 1.50 mm center gaps. The factor applies to one gapped and one ungapped half as specified by the manufacturer. 
+
+![Published approximate E42/21/20 N87 inductance factors versus the specified gap. Lines join the discrete reference values; intermediate values are not independently established.](Figures/e42-al-gap.svg){width=95%}
+
+For the ETD39 N87 core set with 1 mm specified gap, the listed approximate factor is 196 nH/turn². This yields a 33 µH reference turns count
 
 $$
 N=\sqrt{\frac{33\times10^{-6}}{196\times10^{-9}}}=12.976.
@@ -5848,4 +5854,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.39 draft | Recorded all 216 SIM-003 log measurements and comparison, explained PWM threshold timing, flagged startup stresses. Native schematic archival pending. |
 | 0.5.40 draft | Reviewed designer-pushed SIM-003 ASC, closed Phase 1 within approved scope, and recorded proposed Phase 2 learning/design sequence for discussion. No new simulations. |
 | 0.5.41 draft | Added magnetic circuit fundamentals, linear energy reference CALC-056, illustrative magnetic diagrams and gap sensitivity. No core choice, simulation or hardware verification. PDF rendering pending. |
-| 0.5.42 draft | Added material families, verified manufacturer material and geometry data, datasheet-reading guidance, CALC-057 and two illustrations. Candidate screening only; no final selection or simulation. |
+| 0.5.42 draft | Added material families, verified manufacturer material and geometry data, datasheet-reading guidance, CALC-057 and four illustrations. Candidate screening only; no final selection or simulation. |
