@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.40 draft"
+subtitle: "Engineering Design Report | v0.5.41 draft"
 lang: en
 format:
   typst:
@@ -5490,7 +5490,7 @@ Preliminary Phase 1 analytical sizing, including the input filter, is complete. 
 
 # Magnetics and thermal design
 
-## Proposed Phase 2 work plan (scope to be agreed)
+## Proposed Phase 2 work plan (scope to be agreed) {.unnumbered}
 
 The following content and order are proposed for discussion with the designer. Individual design choices and optional verification scope will be agreed at the relevant step. No Phase 2 calculation or component selection is completed by this plan.
 
@@ -5508,6 +5508,146 @@ The following content and order are proposed for discussion with the designer. I
 The output inductor normal analytical envelope is 10.058 A peak and 9.210 A RMS; the targeted switching sweep observed 9.752 A peak. The input inductor conservative normal envelope is 6.140 A RMS and 6.190 A peak, with a provisional 8 A screening target and 13.265 mΩ hot DCR allocation. The sweep observed 5.187 A RMS and 16.327 A positive startup peak in the first millisecond. These are different operating conditions and evidence levels; the startup peak is not an established worst-case rating. Output inductor startup current was not measured in the approved sweep. Final part numbers, procurement and BOM remain Phase 5 decisions; candidate magnetic geometry and material data are necessary here for physical design calculations. The preliminary winding/core designs must be revisited if actual parts, control or protection change the operating stresses.
 
 Recommended balanced scope: analytical sizing of both inductors, loss and thermal calculations, and a small number of decision-relevant simulations. A full independent magnetic geometry sweep, detailed 3D fringing/thermal analysis and additional convergence runs are optional or later-phase work unless results warrant them. Phase 4 will address soft-start and current limitation; Phase 6 will establish physical performance. The proposed scope is not yet approved.
+
+## Magnetic circuit fundamentals
+
+The Phase 2 starting point is the electrical envelope established in Phase 1. The magnetic components are not selected or physically verified yet.
+
+| Parameter | Output inductor | Input filter inductor |
+|---|---:|---:|
+| Nominal inductance | 33 µH | 10 µH |
+| Minimum effective inductance | 26.4 µH | 8 µH |
+| Conservative normal peak current | 10.058 A | 6.190 A |
+| Conservative normal RMS current | 9.210 A | 6.140 A |
+| Observed positive startup peak | Not measured | 16.327 A |
+
+The working switching frequency is 200 kHz. The purpose of this section is to establish the relationships between turns, gap, flux density, energy and inductance before choosing candidate core geometries. Study reference: Erickson and Maksimović, Fundamentals of Power Electronics, 2nd ed., Chapters 13–14; Colorado Boulder, Magnetics for Power Electronic Converters.
+
+### Field, flux and magnetomotive force
+
+For a linear isotropic material, the magnetic field intensity, flux density and flux are related by
+
+$$
+B=\mu H=\mu_0\mu_r H,\qquad
+\Phi=\int_A\mathbf B\cdot d\mathbf A\approx BA_e,
+$$
+
+where the last approximation assumes a uniform field normal to the cross section. The units of H, B and flux are A/m, T and Wb, respectively. The permeability of free space is approximately $4\pi\times10^{-7}$ H/m. Flux density, rather than total flux alone, is relevant to saturation.
+
+Ampere's law applied to a winding of N turns carrying current I gives
+
+$$
+\oint\mathbf H\cdot d\mathbf l=NI.
+$$
+
+For a uniform homogeneous magnetic path this reduces to $Hl_e=NI$. The magnetomotive force is $NI$ in ampere-turns. Substituting $H=B/\mu$ and $B=\Phi/A_e$ yields
+
+$$
+NI=\frac{\Phi l_e}{\mu A_e},\qquad
+\mathcal R_m=\frac{l_e}{\mu A_e},\qquad
+\Phi=\frac{NI}{\mathcal R_m}.
+$$
+
+Reluctance is analogous to resistance in a circuit model; MMF is analogous to voltage and flux to current. Reluctance is a geometric/material property, not an electrical power-dissipating resistance.
+
+![Electrical and magnetic circuit analogy, including the series core and gap reluctances.](Figures/magnetic-circuit-analogy.svg){width=95%}
+
+### Faraday's law and inductance
+
+Faraday's induced EMF is $e=-N\,d\Phi/dt$ for the chosen flux orientation; the passive terminal voltage is $v_L=d\lambda/dt$, with flux linkage $\lambda=N\Phi$ when all turns link the same flux. In the linear, constant-inductance case $\lambda=Li$ and $v_L=L\,di/dt$. Combining with the reluctance relation,
+
+$$
+L=\frac{N\Phi}{I}=\frac{N^2}{\mathcal R_m}
+=\frac{\mu A_eN^2}{l_e}.
+$$
+
+Thus doubling turns with unchanged geometry and permeability quadruples inductance. A larger cross section or permeability increases inductance; a longer magnetic path reduces it. These statements cease to be generally valid if permeability changes appreciably with excitation.
+
+### Energy and the air gap
+
+For a lossless linear inductor, $p=vi=Li\,di/dt$. Integration gives
+
+$$
+W=\int_0^I Li\,di=\frac12 LI^2.
+$$
+
+The energy density in a linear magnetic medium is $w_m=BH/2=B^2/(2\mu)$. At equal flux density the lower-permeability region stores more energy per unit volume. For a simple uniform magnetic path with a discrete gap, neglecting leakage and fringing,
+
+$$
+\mathcal R_{\mathrm{core}}=\frac{l_{\mathrm{core}}}{\mu_0\mu_r A_e},
+\qquad
+\mathcal R_g=\frac{l_g}{\mu_0 A_e}.
+$$
+
+Here the lengths are the effective core length and total series gap length. Geometries with split flux require an appropriately reduced reluctance network. Therefore,
+
+$$
+L=\frac{N^2}{\mathcal R_{\mathrm{core}}+\mathcal R_g}
+=\frac{\mu_0 A_eN^2}{l_g+l_{\mathrm{core}}/\mu_r}.
+$$
+
+If $l_g\gg l_{\mathrm{core}}/\mu_r$, the gap dominates and
+
+$$
+L\approx\frac{\mu_0 N^2A_e}{l_g}.
+$$
+
+With the same flux through the two series regions, the fraction of the ideal linear stored energy in the gap is $\mathcal R_g/(\mathcal R_g+\mathcal R_{\mathrm{core}})$. Increasing gap length at fixed turns and current decreases L and B; it also increases the current required to reach a given flux density. A fixed inductance target may instead require additional turns, which increases winding length, resistance and window occupancy.
+
+![Illustrative E-core and center-leg gap. A real geometry requires its own reluctance network, including parallel return paths.](Figures/gapped-core-fundamentals.svg){width=78%}
+
+![Illustrative linear-model sweep of gap length at 12 turns, 10 A, 100 mm² effective area, 80 mm effective core path and relative permeability 2000. No core is selected; the flux-density curve can exceed the valid linear range of a real material.](Figures/magnetic-gap-sensitivity.svg){width=95%}
+
+### Peak flux density, flux swing and DC bias
+
+Combining $\lambda=Li=N\Phi$ with $\Phi=BA_e$ gives
+
+$$
+B=\frac{Li}{NA_e},\quad B_{\max}=\frac{LI_{\max}}{NA_e},
+\quad \Delta B_{pp}=\frac{L\Delta i_{pp}}{NA_e}.
+$$
+
+These are linear, uniform-flux approximations. Peak flux density is relevant to saturation; the AC flux swing is relevant to core loss. Equivalently, from Faraday's law,
+
+$$
+\Delta B=\frac{1}{NA_e}\int_{t_1}^{t_2}v_L(t)\,dt.
+$$
+
+For the positive interval of an ideal CCM buck,
+
+$$
+\Delta B_{pp}=\frac{(V_g-V_o)DT_s}{NA_e}.
+$$
+
+DC bias shifts the flux waveform: in the linear model $B_{dc}=LI_{dc}/(NA_e)$ and $B_{\max}=B_{dc}+\Delta B_{pp}/2$ for a symmetric triangular ripple around the mean. 
+
+![Illustrative DC-biased triangular flux density in CCM.](Figures/flux-density-ripple.svg){width=90%}
+
+In a real core the B-H relation is nonlinear and hysteretic. As the core approaches saturation its incremental permeability falls, reducing incremental inductance $L_{\mathrm{diff}}=d\lambda/di$. The secant inductance $\lambda/i$ need not equal incremental inductance. For a fixed applied voltage, the local current slope is $di/dt=v_L/L_{\mathrm{diff}}$; it increases when incremental inductance falls. The energy formula above is a linear reference; the recoverable energy of a reversible nonlinear element is generally $W=\int_0^\lambda i(\lambda')\,d\lambda'$. Hysteresis dissipates energy and requires material-dependent treatment.
+
+![Conceptual nonlinear B-H curve; not manufacturer data.](Figures/illustrative-bh-saturation.svg){width=90%}
+
+### CALC-056: Linear energy-storage reference
+
+The output inductor nominal L and conservative normal peak-current envelope give the screening energy
+
+$$
+W_o=\frac12(33\times10^{-6})(10.058)^2=1.669\ \mathrm{mJ}.
+$$
+
+For the input filter, using nominal 10 µH and three separate reference currents,
+
+| Current condition | Current (A) | Linear reference energy (mJ) |
+|---|---:|---:|
+| Conservative normal peak | 6.190 | 0.192 |
+| Previous initial screening level | 8.000 | 0.320 |
+| Observed positive startup peak in SIM-003 | 16.327 | 1.333 |
+
+![Linear energy reference comparison for the stated normal and startup current conditions.](Figures/inductor-energy-reference.svg){width=95%}
+
+The last input-inductor value is about 6.96 times the normal reference energy. These are illustrative linear energy references using nominal inductances and envelope currents, not necessarily simultaneous tolerance-corner values or physical measurements. The 16.327 A observation is not an established worst-case rating and the earlier simulation did not model saturation. The input capacitor charging path must be addressed independently of PWM soft start: controlling duty alone may not limit input filter inrush. No final current rating, core material, turns or gap are selected here.
+
+For an ideal gap-dominated design, $W\approx B^2 A_e l_g/(2\mu_0)$. To constrain peak flux in a first linear screening, $N\ge LI_{\max}/(B_{\mathrm{allow}}A_e)$; actual turns, permissible flux density, gap, window fit, nonlinear inductance and losses must be iterated using real material data. The next design step is candidate core materials and geometry. No new simulation is required for this fundamentals section; the magnetic model scope remains subject to approval. Learning review and any remaining checks are pending.
 
 # Modeling and control
 
@@ -5604,3 +5744,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.38 draft | Approved balanced verification scope, closed nominal SIM-002 with deferred checks explicitly recorded, and prepared 12-condition SIM-003 reference sweep. No new run. |
 | 0.5.39 draft | Recorded all 216 SIM-003 log measurements and comparison, explained PWM threshold timing, flagged startup stresses. Native schematic archival pending. |
 | 0.5.40 draft | Reviewed designer-pushed SIM-003 ASC, closed Phase 1 within approved scope, and recorded proposed Phase 2 learning/design sequence for discussion. No new simulations. |
+| 0.5.41 draft | Added magnetic circuit fundamentals, linear energy reference CALC-056, illustrative magnetic diagrams and gap sensitivity. No core choice, simulation or hardware verification. PDF rendering pending. |
