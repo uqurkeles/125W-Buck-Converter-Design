@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.46 draft"
+subtitle: "Engineering Design Report | v0.5.47 draft"
 lang: en
 format:
   typst:
@@ -6128,6 +6128,88 @@ Lower frequency reduces switching loss in this example but increases ripple, req
 
 For thermal analysis, the semiconductor conduction/overlap/own Coss accounting terms at 36 V/125 W sum to about 1.639 W for MOSFET-associated loss; diode forward plus reverse leakage sum to 3.445 W; gate charging, reverse recovery and diode capacitive charging must be apportioned to the physical dissipating elements after circuit and switching-energy analysis. System-wide loss must not automatically be assigned one-to-one to junction heating. The winding baseline depends on illustrative 100 °C, not measured equilibrium. Next: Section 2.7 thermal design and heatsink sizing, using 40 °C specified heatsink ambient and checking separate 50 °C system ambient. No new simulation, hardware test, part selection or efficiency compliance claim.
 
+
+## Thermal design and heatsink sizing
+
+### CALC-070: Thermal requirements and semiconductor heat-path sizing
+
+MIT 6.622 [design project](https://ocw.mit.edu/courses/6-622-power-electronics-spring-2023/mit6_622_s23_designproj.pdf), pp. 1–2, recommends at least 25 °C junction margin below the device maximum, 40 °C ambient for heatsink sizing, and approximately 50 °C centerpost rise at 50 °C ambient as a reasonable magnetic reference. R09 separately specifies −20 to +50 °C system ambient. Screen both 40 and 50 °C; the local ambient can be higher in an enclosure. Adopt illustrative 125 °C junction target, subject to the actual device's maximum and minimum 25 °C margin, and a separate illustrative 100 °C winding target (not the same as centerpost temperature). No final parts selected.
+
+Conduction, convection and radiation contribute to heat transfer. In a dominant junction-case-sink-ambient path,
+
+$$
+T_j\simeq T_a+P(R_{\theta JC}+R_{\theta CS}+R_{\theta SA}),\qquad
+R_{\theta SA,\max}=\frac{T_{j,\mathrm{target}}-T_a}{P}-R_{\theta JC}-R_{\theta CS}.
+$$
+
+Reference [TI SPRA953D, Semiconductor and IC Package Thermal Metrics](https://www.ti.com/lit/an/spra953d/spra953d.pdf), sections 2.2–2.4. Datasheet RθJA applies to specified test geometry, not all PCBs. RθJC applies to heat through the defined case face, not arbitrary application top-case measurements; use suitable characterization parameter or verified network. TIM bulk resistance thickness/(conductivity × area) omits contact effects. Heat sink rating depends on orientation, airflow and surrounding obstruction; spreading and interaction must be evaluated.
+
+CALC-069 has 1.639 W MOSFET-associated and 3.445 W diode forward/leakage at nominal 36 V/125 W, and 0.183 W commutation recovery/capacitive charge energy and 0.080 W gate charging not allocated to physical packages. Illustrative rounded thermal screen uses 2 W MOSFET and 4 W diode as heat loads, not proven maxima. These estimates cover the base accounting with modest headroom but do not establish actual stress. Gate driver and other components remain separate. Use assumed 2 K/W MOSFET and 3 K/W diode RθJC, plus 1 K/W each RθCS; these are teaching values, not actual package/TIM data.
+
+| Ambient | MOSFET separate sink maximum (K/W) | Diode separate sink maximum (K/W) |
+|---:|---:|---:|
+| 40 °C | 39.50 | 17.25 |
+| 50 °C | 34.50 | 14.75 |
+
+For a shared isothermal heatsink, each junction rises above common sink by its own package/interface drop. The sink receives both heat loads:
+
+$$
+T_s=T_a+(P_Q+P_D)R_{\theta SA},\quad
+T_{j,i}=T_s+P_i(R_{\theta JC,i}+R_{\theta CS,i}).
+$$
+
+$$
+R_{\theta SA,\max}=\min_i\frac{T_{j,\mathrm{target},i}-T_a-P_i(R_{\theta JC,i}+R_{\theta CS,i})}{P_Q+P_D}.
+$$
+
+40 °C gives 11.50 K/W maximum; 50 °C gives 9.833 K/W, governed by the diode. Example 8 K/W shared natural-convection sink rating gives T_s=88/98 °C, T_j,Q=94/104 °C, T_j,D=104/114 °C at 40/50 °C ambient respectively. These values assume ideal spreading, specified ambient, all heat through sink, and illustrative constant powers. This is only a numerical target for eventual catalog selection. Sink surface at 98 °C is a hot-surface hazard and requires mechanical guarding/placement and actual touch-temperature evaluation. The high-side MOSFET drain generally connects to input and diode cathode to switching node; if conductive package tabs connect to these nodes, a common conductive sink must not short them. Use appropriate electrically isolating thermal interfaces and fastener isolation or separate sinks; parasitic capacitance to the sink and EMI must be checked. No actual heatsink purchase/selection.
+
+![Shared-heatsink thermal circuit and illustrative junction temperatures at 50 °C.](Figures/shared-heatsink-thermal.svg){width=95%}
+
+### CALC-071: PCB heat path and passive thermal screening
+
+SMD package pad, solder, PCB copper, vias and the PCB surface transfer heat in parallel with other paths. See [TI AN-2020 Thermal Design by Insight, Not Hindsight](https://www.ti.com/lit/an/snva419c/snva419c.pdf), sections 2–3. Thermal via barrel axial resistance, neglecting end contacts and spreading:
+
+$$
+R_{\theta,\mathrm{via}}\simeq\frac{l}{k_\mathrm{Cu}\pi(r_o^2-r_i^2)}.
+$$
+
+For illustrative 1.6 mm board, finished 0.30 mm bore, 25 µm radial plating and 400 W/(m K) copper conductivity, a single barrel is 156.7 K/W; ideal 16 parallel barrels are 9.79 K/W, not a complete junction-to-ambient resistance. Copper spreading, FR-4, solder, interface, via construction and neighboring heat sources must be included. Actual stackup/via construction TBD. Live switch-node copper should not indiscriminately be enlarged or connected to ground to spread heat; balance loop geometry, EMI, insulation and heat transfer.
+
+Input main capacitor ESR loss reaches about 0.195 W at 24 V/125 W in CALC-067; output ESR at nominal worst 36 V is 0.00325 W. Capacitor hotspot rise is loss multiplied by actual applicable thermal resistance; an illustrative 30 K/W gives 5.86 °C input self-heating before local board/ambient rise. Frequency/temperature-dependent ESR, ripple rating and vendor life model must be reviewed with actual parts. Damping branch total conditional 0.0592 W includes resistor/capacitor ESR: physical allocation and transient pulse energy remain open.
+
+### CALC-072: Magnetic electrothermal iteration
+
+The core centerpost and winding hotspot are different thermal nodes; a single lumped node is only an instructive screening approximation. For copper temperature coefficient a=0.00393/K,
+
+$$
+P_{Cu}(T)=I_\mathrm{rms}^2R_{20}[1+a(T-20)].
+$$
+
+Assuming constant additional heat Px and scalar effective Rθ from winding reference to local ambient,
+
+$$
+T=T_a+R_\theta[P_{20}(1+a(T-20))+P_x],
+\quad T=\frac{T_a+R_\theta[P_{20}(1-20a)+P_x]}{1-R_\theta P_{20}a}.
+$$
+
+The denominator must be positive for stable equilibrium in this simple affine model. Real loss and cooling are nonlinear and coupled; this condition is not a general thermal runaway proof. Use the independent envelope RMS currents and earlier candidate 20 °C winding resistances (9.210 A/9.13 mΩ output; 6.140 A/8.671 mΩ input). At illustrative 50 °C local ambient, Rθ=40 K/W, and arbitrarily chosen additional heat 0.2 W output/0.1 W input (sensitivity only):
+
+| Quantity | Output inductor | Input inductor |
+|---|---:|---:|
+| Winding P20 (W) | 0.7744 | 0.3269 |
+| Solved lumped temperature (°C) | 98.54 | 69.63 |
+| Total illustrative loss at equilibrium (W) | 1.213 | 0.491 |
+| Maximum scalar Rθ for 100 °C (K/W) at same additional heat | 41.05 | 94.40 |
+
+These are conditional thermal targets, not measured ferrite/sargı thermal resistances. Actual prox/fringing, biased core loss, core-to-winding conduction, bobbin/insulation temperature rating and airflow are unresolved. Calculate/measure geometry-specific thermal network, winding resistance thermometry (after temperature stabilization and lead correction), thermocouple/IR core and hotspot, and iterate electrical/thermal losses. Do not infer actual winding temperature from core surface alone.
+
+### CALC-073: Transient thermal impedance and verification plan
+
+A first-order thermal RC has time constant Rθ Cθ, and for a constant power step from thermal equilibrium, ΔT(t)=P Rθ[1-exp(-t/(Rθ Cθ))]. Real semiconductor transient ZθJC curves or a validated network are needed for pulse and repetitive duty. See [Infineon Power MOSFET Datasheet Explanation](https://www.infineon.com/assets/row/public/documents/24/42/infineon-mosfet-optimos-datasheet-explanation-applicationnotes-en.pdf), section 2.4. For 44 V/1 ms survival R02, use actual device transient power waveform and starting junction temperature, SOA, avalanche/voltage and protection behavior; steady-state Rθ cannot certify survival. Startup inrush and output overshoot from SIM-003 also unresolved.
+
+Phase 2 preliminary analytical study complete through CALC-073; actual magnetic component, semiconductor, heatsink, TIM and PCB selection, losses/thermal simulation and measurement remain open. Retain 200 kHz and asynchronous topology pending actual part and closed-loop checks. Next Phase 3 begins with DC equivalent circuit including losses, then small-signal averaged model. No new simulation, PDF render, or actual thermal test.
+
 # Modeling and control
 
 Pending. The averaged converter model, transfer functions, compensator and stability over the operating range will be developed here.
@@ -6229,3 +6311,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.44 draft | Added CALC-061–063 startup screening, ferrite and powder core candidates, conductor/DCR comparison and two figures. Candidate only; inrush, bias, loss and thermal verification pending. |
 | 0.5.45 draft | Added CALC-064–066 transport copper, isolated skin, proximity sensitivity and core-loss model screening. Preliminary loss register; no actual total magnetic loss, simulation or thermal verification. |
 | 0.5.46 draft | Added CALC-067–069 nominal loss register, conditional efficiency headroom, frequency sensitivity and thermal handoff. R08 unverified; no new simulation or hardware test. |
+| 0.5.47 draft | Added CALC-070–073 semiconductor heatsink screening, PCB/passive thermal paths, magnetic electrothermal iteration and transient verification plan. Phase 2 preliminary study only; actual thermal design/verification pending. |
