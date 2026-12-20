@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.43 draft"
+subtitle: "Engineering Design Report | v0.5.44 draft"
 lang: en
 format:
   typst:
@@ -5886,6 +5886,73 @@ The separate AC-resistance excess due to skin, proximity and fringing and actual
 
 The working candidate is ETD39 N87, approximate 2 mm specified gap, 17 turns, 33.235 µH small-signal nominal reference, 159.9 mT normal linear local peak, approximately 2.40 mm² copper and 9.13 mΩ estimated cold DCR. This is a candidate only. Bias, actual tolerance, winding fit, transient current rating, core/winding loss and thermal performance remain open. No native design file, simulation or physical test was created. User review and decision are pending before the final design; the next section is the input filter inductor.
 
+
+## Input filter inductor design
+
+CALC-050–053 established conditional normal 6.140 A RMS and 6.190 A peak, 8 A magnetic screening reference, 10 µH nominal/8 µH minimum operating inductance, and 13.265 mΩ hot DCR for a 0.5 W illustrative copper allocation. SIM-003 recorded 16.327 A startup in a targeted linear model, not an established maximum. PWM soft start alone does not limit input capacitor charging. A lossless series LC step with zero initial conditions gives peak current V sqrt(C/L); for 36 V, 68 µF and 10 µH this is 93.87 A, not a prediction for the actual damped filter, which depends on source impedance/rise time, damping, load and nonlinear magnetics. Independent inrush management and verification remain open.
+
+### CALC-061: Area product and transient screening
+
+Use illustrative 0.2 T design criterion (not saturation), 4 A/mm², 0.30 copper fill and 6.140 A RMS. The 20 A transient example is a screening reference, not a verified current rating.
+
+$$
+A_p\geq\frac{LI_\mathrm{peak}I_\mathrm{rms}}{B_\mathrm{allow}JK_u}.
+$$
+
+| Peak current | Minimum area product (mm⁴) | Linear stored energy at 10 µH (mJ) |
+|---:|---:|---:|
+| 8 A | 2047 | 0.320 |
+| 16.327 A | 4177 | 1.333 |
+| 20 A | 5117 | 2.000 |
+
+Normal peak energy is 0.192 mJ. The linear startup energy is approximately seven times larger. Area product is a first geometric screen, not evidence of actual bias retention.
+
+### CALC-062: Ferrite candidate screening
+
+Sources: [TDK ETD29/16/10](https://www.tdk-electronics.tdk.com/inf/80/db/fer/etd_29_16_10.pdf), [TDK ETD39/20/13 DG](https://www.tdk-electronics.tdk.com/inf/80/db/fer/etd_39_20_13_dg.pdf), [ETD39 accessories](https://www.tdk-electronics.tdk.com/inf/80/db/fer/etd_39_20_13.pdf). ETD29 N87 1 mm specified gap reference is about 124 nH; ETD39 distributed discrete-gap N87 catalog reference is 100 nH ±10%. Distributed discrete gaps are distinct from microscopic distributed gaps in powder.
+
+$$
+N\simeq\sqrt{L/A_L},\qquad L_0=A_LN^2,\qquad B_\mathrm{local,lin}=\frac{L_0 I}{N A_\mathrm{min}}.
+$$
+
+| Parameter | ETD29 N87 | ETD39 DG N87 |
+|---|---:|---:|
+| Effective area (mm²) | 76 | 125 |
+| Minimum area (mm²) | 71 | 123 |
+| Winding area (mm²) | 97 | 178 |
+| Effective volume (mm³) | 5350 | 11500 |
+| Turns | 9 | 10 |
+| Nominal small-signal L (µH) | 10.044 | 10.000 |
+| Normal peak B estimate (mT) | 97.3 | 50.3 |
+| B at 8 A (mT) | 125.7 | 65.0 |
+| B at 16.327 A (mT) | 256.6 | 132.7 |
+| B at 20 A (mT) | 314.4 | 162.6 |
+
+ETD29 crosses the 200 mT criterion at 12.72 A; retain only as a candidate with verified inrush limitation. A hypothetical −20% AL leaves 8.035 µH before temperature/bias, not a tolerance proof. ETD39 DG at +10% AL gives 178.9 mT at 20 A; at −10% AL the 9 µH zero-bias reference requires at least 88.9% retention at operating conditions. Distributed gaps can reduce concentrated fringing. Nominal linear B screening is not a nonlinear saturation prediction.
+
+![Linear local flux-density screening; no nonlinear material curve is implied.](Figures/input-filter-inductor-flux.svg){width=95%}
+
+### CALC-063: Powder core and copper comparison
+
+[Magnetics Kool Mµ HF 0076932A7](https://www.mag-inc.com/Media/Magnetics/Datasheets/0076932A7.pdf), 26-permeability candidate, effective area 65.4 mm², path 63.5 mm, window 156 mm², AL 32 nH ±8%, minimum bias retention 80% at 130 Oe and 50% at 245 Oe under catalog conditions. At 19 turns, zero-bias nominal L=11.552 µH; conditional minimum 11.552 × 0.92 × 0.80=8.502 µH assuming monotonic bias retention. For 18 turns the same estimate is 7.631 µH. H=NI/le gives 75.2 Oe at 20 A, 61.4 Oe at 16.327 A, below 130 Oe. Temperature, frequency, AC swing and actual bias retention require verification. Do not substitute incremental L in B=LI/(NA) for nonlinear powder material. The +8% zero-bias L is 12.476 µH; filter damping and attenuation need rechecking.
+
+For all three candidates illustrative eight parallel 0.5 mm bare copper strands give 1.571 mm² and 3.91 A/mm². Bare copper window fill excludes insulation and packing. Mean turn lengths 52.8, 69 and 41.1 mm respectively (powder approximately 20% fill), total extra leads 0.1 m. Copper resistivity 0.01724 Ω mm²/m at 20 °C, temperature coefficient 0.00393/K and illustrative winding temperature 100 °C:
+
+$$
+R_{20}=\rho_{20}\frac{N\ell_\mathrm{MLT}+\ell_\mathrm{lead}}{A_\mathrm{Cu}},\quad
+R_{100}=1.3144R_{20},\quad P_\mathrm{Cu,base}=I_\mathrm{rms}^2 R_{100}.
+$$
+
+| Candidate | Bare fill | Cold DCR (mΩ) | Hot DCR (mΩ) | Base loss (W) |
+|---|---:|---:|---:|---:|
+| ETD29 | 14.57% | 6.313 | 8.298 | 0.313 |
+| ETD39 DG | 8.82% | 8.671 | 11.397 | 0.430 |
+| Powder, 19 turns | 19.13% | 9.668 | 12.708 | 0.479 |
+
+![Illustrative baseline copper loss, excluding AC excess and core loss.](Figures/input-filter-inductor-copper.svg){width=95%}
+
+Normal conditional 50 mA p-p ripple corresponds to linear local flux swings of 0.786 and 0.407 mT in ETD29 and ETD39 respectively. Normal AC current is small relative to DC, so simpler conductors may be viable, but AC excess, fringing, core loss and startup still require evaluation. ETD39 DG is recommended for further screening only; smaller ETD29 depends on verified inrush control, while powder has higher zero-bias inductance and less copper budget margin. No final selection, procurement, new simulation or physical test. Next: copper and core losses for both inductors.
+
 # Modeling and control
 
 Pending. The averaged converter model, transfer functions, compensator and stability over the operating range will be developed here.
@@ -5984,3 +6051,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.41 draft | Added magnetic circuit fundamentals, linear energy reference CALC-056, illustrative magnetic diagrams and gap sensitivity. No core choice, simulation or hardware verification. PDF rendering pending. |
 | 0.5.42 draft | Added material families, verified manufacturer material and geometry data, datasheet-reading guidance, CALC-057 and four illustrations. Candidate screening only; no final selection or simulation. |
 | 0.5.43 draft | Added CALC-058–060, preliminary output inductor area-product, turns/gap, flux, conductor and DCR screening; four figures. Candidate only; loss, thermal and physical verification pending. |
+| 0.5.44 draft | Added CALC-061–063 startup screening, ferrite and powder core candidates, conductor/DCR comparison and two figures. Candidate only; inrush, bias, loss and thermal verification pending. |
