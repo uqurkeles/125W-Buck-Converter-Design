@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.45 draft"
+subtitle: "Engineering Design Report | v0.5.46 draft"
 lang: en
 format:
   typst:
@@ -6041,6 +6041,93 @@ Reference: [Venkatachalam et al., COMPEL 2002](https://doi.org/10.1109/CIPE.2002
 
 The combined baseline copper reference is 1.448 W, not total magnetic loss. For the subsequent efficiency budget, add only separately modeled excess losses without counting baseline DCR or previously allocated filter loss twice. Keep unresolved proximity, core and thermal loss explicit. Next: Section 2.6 loss budget and efficiency.
 
+
+## Loss budget and efficiency
+
+### CALC-067: Consistent nominal operating-point loss register
+
+R08 requires at least 90% across input and load. The complete allowance is Pout/9: 5.556 W at 50 W and 13.889 W at 125 W. Reuse CALC-038 hypothetical semiconductor parameters (10 mΩ working RDS(on), 40 ns effective combined overlap, 40 nC gate charge at 10 V, 0.45 V and 20 mΩ diode model, 20 nC minority recovery, 300 pF junction capacitance, 1 mA leakage and CALC-030 nonlinear Coss). These are not actual part data. At 14 V nominal, 33 µH reference and 200 kHz,
+
+$$
+D=14/V_g,\quad I_o=P_o/14,\quad
+\Delta I=\frac{14(1-D)}{Lf_s},\quad I_{L,\mathrm{rms}}^2=I_o^2+\frac{\Delta I^2}{12}.
+$$
+
+Use the 12.00 mΩ output winding and 11.397 mΩ input winding hot DCR candidates at illustrative 100 °C. Do not add CALC-064's independent-extrema combined 1.448 W to these same nominal corner results. For input winding use the conditional 90%-efficiency source current and 25 mA AC RMS bound, not a solved source current. The output capacitor ESR limit is 23.21 mΩ (CALC-013); the main input capacitor ESR limit is 9.9423 mΩ (CALC-043–044). Reuse the CALC-053 input-current variance and the 59.211 mW total damping branch loss bound.
+
+$$
+\begin{aligned}
+P_{L_o,\mathrm{base}}&=0.012(I_o^2+\Delta I^2/12),\\
+P_{L_f,\mathrm{base}}&=0.011397[(P_o/(0.9V_g))^2+0.025^2],\\
+P_{C_f}&=0.009942265\left[\sqrt{I_o^2D(1-D)+D\Delta I^2/12}+0.025\right]^2,\\
+P_{C_o}&=0.02321\Delta I^2/12.
+\end{aligned}
+$$
+
+The input capacitor calculation conservatively ignores damping-branch sharing under the previous passive RC and ripple assumptions. ESR values are provisional constant limits, not actual selected parts; damping resistance includes the damping-capacitor branch ESR so it must not be counted twice. Gate charge is already counted in CALC-038; auxiliary conversion loss and control/driver quiescent draw are not.
+
+| Loss (W) | 24 V/50 W | 24 V/125 W | 36 V/50 W | 36 V/125 W |
+|---|---:|---:|---:|---:|
+| MOSFET conduction | 0.0748 | 0.4654 | 0.0501 | 0.3106 |
+| MOSFET transition | 0.3429 | 0.8571 | 0.5143 | 1.2857 |
+| MOSFET output capacitance | 0.0219 | 0.0219 | 0.0431 | 0.0431 |
+| Gate charging | 0.0800 | 0.0800 | 0.0800 | 0.0800 |
+| Diode conduction | 0.7765 | 2.3390 | 1.1398 | 3.4314 |
+| Minority recovery | 0.0960 | 0.0960 | 0.1440 | 0.1440 |
+| Diode capacitive charging | 0.0173 | 0.0173 | 0.0389 | 0.0389 |
+| Diode leakage | 0.0140 | 0.0140 | 0.0140 | 0.0140 |
+| Output winding baseline | 0.1538 | 0.9574 | 0.1547 | 0.9583 |
+| Input winding baseline | 0.0611 | 0.3817 | 0.0271 | 0.1696 |
+| Input main capacitor ESR | 0.0321 | 0.1952 | 0.0316 | 0.1911 |
+| Output capacitor ESR | 0.0015 | 0.0015 | 0.0033 | 0.0033 |
+| Damping branch | 0.0592 | 0.0592 | 0.0592 | 0.0592 |
+| Modeled partial total | 1.7310 | 5.4858 | 2.3000 | 6.7291 |
+
+Totals from unrounded terms. Actual core loss (including bias), AC excess winding loss, PCB/connector/sense resistance, auxiliary supply and analog-control power, driver quiescent consumption, snubber/protection losses/leakage and unmodeled switching energy remain open. The two extrapolated output core loss indications from CALC-066 are not a validated design range and are intentionally excluded.
+
+### CALC-068: Partial efficiency and sensitivity to unresolved losses
+
+$$
+\eta_\mathrm{partial}=\frac{P_o}{P_o+P_\mathrm{partial}},
+\quad
+P_\mathrm{unresolved,allow}=\frac{P_o}{9}-P_\mathrm{partial}.
+$$
+
+| Operating point | Modeled partial loss (W) | Partial efficiency (%) | Conditional unresolved allowance (W) | Efficiency with illustrative extra 2 W (%) |
+|---|---:|---:|---:|---:|
+| 24 V/50 W | 1.731 | 96.65 | 3.825 | 93.06 |
+| 24 V/125 W | 5.486 | 95.80 | 8.403 | 94.35 |
+| 36 V/50 W | 2.300 | 95.60 | 3.256 | 92.08 |
+| 36 V/125 W | 6.729 | 94.89 | 7.160 | 93.47 |
+
+![Preliminary modeled loss and remaining allowance at nominal corners; unknown loss is not assumed zero for compliance.](Figures/phase2-loss-budget.svg){width=95%}
+
+An analytical grid over 24–36 V in 0.1 V increments and 50–125 W in 0.5 W increments using the same ideal nominal 14 V, 200 kHz and illustrative parameters gives minimum remaining allowance 3.256 W at 36 V/50 W and maximum partial loss 6.729 W at 36 V/125 W. This is sampled model behavior, not proof for all tolerances or temperatures. The 2 W extra example is a sensitivity, not an adopted allocation.
+
+At 36 V/125 W, forward diode conduction is 3.431 W (51.0% of partial total), MOSFET transition overlap 1.286 W (19.1%), and output winding baseline 0.958 W (14.2%). These are primary optimization targets under illustrative assumptions. At 36 V/50 W the conditional allowance of 3.256 W must cover all unresolved mechanisms. Fixed auxiliary losses have proportionately more influence at light load.
+
+The bookkeeping is not self-consistent: source current is screened at 90% efficiency, power-stage current and duty use ideal CCM, winding temperature is assumed, and losses affect actual duty/current. A first nonideal duty approximation can be derived by balancing inductor volt-seconds with local average input voltage Vlocal, average winding resistance drop I_o R_L, on-state MOSFET drop I_o R_DS(on) and forward diode voltage V_F:
+
+$$
+D\simeq\frac{V_o+I_o R_L+V_F}{V_\mathrm{local}-I_oR_\mathrm{DS(on)}+V_F}.
+$$
+
+Actual duty, local switching rail correlation, current-dependent loss and temperature will be updated in the averaged model and closed-loop simulation. R08 remains unverified.
+
+### CALC-069: Switching-frequency tradeoff and thermal handoff
+
+With fixed illustrative semiconductor characteristics and fixed 33 µH output L, voltage and current, the per-cycle energy terms scale linearly with switching frequency (transition overlap, Coss, gate charge, recovery and diode capacitive charging); conduction changes slightly through the ripple. This is not a full frequency optimization.
+
+| Frequency (kHz) | Output ripple (A pp) | Modeled semiconductor and gate loss (W), 36 V/125 W |
+|---:|---:|---:|
+| 150 | 1.728 | 4.951 |
+| 200 | 1.296 | 5.348 |
+| 250 | 1.037 | 5.745 |
+
+Lower frequency reduces switching loss in this example but increases ripple, requiring reconsideration of minimum L, attenuation, capacitor ripple, magnetics, transient response and control. Current filter assumptions were sized around 190 kHz minimum, so 150 kHz cannot be declared acceptable with unchanged filters. Keep 200 kHz and asynchronous topology provisional pending thermal and actual-part analysis. Synchronous rectification is an alternative only, not a decision to change topology.
+
+For thermal analysis, the semiconductor conduction/overlap/own Coss accounting terms at 36 V/125 W sum to about 1.639 W for MOSFET-associated loss; diode forward plus reverse leakage sum to 3.445 W; gate charging, reverse recovery and diode capacitive charging must be apportioned to the physical dissipating elements after circuit and switching-energy analysis. System-wide loss must not automatically be assigned one-to-one to junction heating. The winding baseline depends on illustrative 100 °C, not measured equilibrium. Next: Section 2.7 thermal design and heatsink sizing, using 40 °C specified heatsink ambient and checking separate 50 °C system ambient. No new simulation, hardware test, part selection or efficiency compliance claim.
+
 # Modeling and control
 
 Pending. The averaged converter model, transfer functions, compensator and stability over the operating range will be developed here.
@@ -6141,3 +6228,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.43 draft | Added CALC-058–060, preliminary output inductor area-product, turns/gap, flux, conductor and DCR screening; four figures. Candidate only; loss, thermal and physical verification pending. |
 | 0.5.44 draft | Added CALC-061–063 startup screening, ferrite and powder core candidates, conductor/DCR comparison and two figures. Candidate only; inrush, bias, loss and thermal verification pending. |
 | 0.5.45 draft | Added CALC-064–066 transport copper, isolated skin, proximity sensitivity and core-loss model screening. Preliminary loss register; no actual total magnetic loss, simulation or thermal verification. |
+| 0.5.46 draft | Added CALC-067–069 nominal loss register, conditional efficiency headroom, frequency sensitivity and thermal handoff. R08 unverified; no new simulation or hardware test. |
