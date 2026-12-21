@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.56 draft"
+subtitle: "Engineering Design Report | v0.5.57 draft"
 lang: en
 format:
   typst:
@@ -6910,6 +6910,68 @@ Two independent 150 µV initial input offsets can add to 300 µV equivalent sens
 No actual op-amp macro-model, MATLAB, LTspice, PCB or PDF render run. No BOM approval. Retain rounded Type III values and candidate isolation resistor pending local amplifier stability checks; next oscillator/ramp generator. R03/R05/R10 remain unverified in hardware.
 
 
+
+## Oscillator and ramp generator
+
+### CALC-103: Constant-current relaxation oscillator
+
+Target 200 kHz (190–210 kHz screening interval), approximately 0–2.5 V ramp, 5 V analog supply. No oscillator/PWM controller IC. Choose a reference-derived high-side PMOS current source, 1 nF effective timing capacitance, two comparators, SR latch and NMOS discharge switch. Upper comparator sets RESET when ramp exceeds 2.5 V; lower comparator clears RESET below 0.1 V. PWM must be blanked while RESET is high; subsequent section uses cycle latch/qualification and independent maximum duty/disable. Lower threshold avoids a zero-voltage asymptote. Power-on latch/enable sequencing must be verified.
+
+![Functional current source and ramp reset architecture, not a finished schematic.](Figures/ramp-generator-architecture.svg){width=95%}
+
+For a constant current source, slope S=I/C; ideal 2.5 V/5 µs requires 0.5 mA into 1 nF. A resistor alone produces an exponential ramp and duty-dependent modulation gain. A supply-ratiometric source with Rs=1.96 kΩ and drop=0.2 V5 gives 197.325 kHz nominal but 182.73–210.73 kHz in the illustrative endpoint sweep (5 V ±2%, Rs ±1%, C ±2%, upper/lower thresholds ±5 mV, reset resistance 47–50 Ω, effective threshold-to-switch delays 30–100 ns each). Therefore use reference-derived current instead.
+
+Generate Vset=V5−k Vref with difference amplifier U2A: R_in=24.9 kΩ from Vref to inverting input, R_feedback=10 kΩ from output to inverting input; noninverting divider 10 kΩ from V5, 24.9 kΩ to ground. Then k=10/24.9 and Vset=3.995984 V at V5=5 V. U2B noninverting at Vset and inverting at PMOS source drives gate; Rs=1.93 kΩ between V5 and source. Negative feedback forces source near Vset.
+
+$$
+I=\frac{V_5-V_{\rm set}}{R_s}=\frac{(10/24.9)V_{\rm ref}}{R_s}=520.216\,\mu{\rm A},\qquad S=0.520216\,{\rm V/\mu s}.
+$$
+
+PMOS BSS84 candidate; nominal source about 4.0 V and maximum ramp about 2.53 V, giving about 1.47 V source-drain compliance. Need actual transistor transfer, output swing and local servo stability under varying drain voltage (including reset); add gate isolation/compensation if needed and re-evaluate linearity. U2A/U2B OPA2325 candidate, 5 V. Reference must sink approximately 43 µA through U2A input resistor network; lower threshold divider 24 kΩ/1 kΩ from Vref draws 100 µA. Verify reference load and dynamics. 1.93 kΩ is a precision ratio target (E192 or series realization), not approved part. Use C0G timing capacitor; effective total includes comparator and board parasitics, not just catalog capacitance.
+
+### CALC-104: Reset dynamics and frequency tolerance
+
+Use 47 Ω series discharge resistor and candidate 2N7002KQB reset NMOS, effective total resistance Rr=48 Ω nominal. Continuous charging current remains active during discharge. Comparator pair TLV3202 (40 ns typical, 40 µA/channel typical, 2.7–5.5 V and rail-to-rail input); SN74LVC2G02 dual NOR candidate forms cross-coupled latch. Effective threshold-to-switch on/off delays each 50 ns nominal and 30–100 ns illustrative range include comparator, logic, gate and overdrive effects, not guaranteed device timing.
+
+$$
+\tau=R_rC,\quad V_\infty=IR_r,\quad V_H=V_{\rm upper}+St_H,\quad
+V_L=V_\infty+(V_{\rm lower}-V_\infty)e^{-t_L/\tau}.
+$$
+
+$$
+t_{\rm charge}=(V_H-V_L)/S,\qquad
+t_{\rm reset}=\tau\ln\frac{V_H-V_\infty}{V_{\rm lower}-V_\infty}+t_L,\qquad
+f_s=1/(t_{\rm charge}+t_{\rm reset}).
+$$
+
+For Rs=1930 Ω, C=1 nF, Vupper=2.5 V, Vlower=0.1 V, Rr=48 Ω, tH=tL=50 ns: Vinf=24.970 mV, VH=2.526011 V, VL=51.446 mV, tcharge=4.756807 µs, treset=0.218316 µs, period=4.975123 µs, fs=201.000 kHz. Initial discharge current VH/Rr=52.625 mA; removed capacitor energy approximately 3.19 nJ per cycle, with current source continuing to deliver energy during reset. 47 Ω resistor peak power approximately 0.130 W for a short pulse, average reset branch dissipation sub-mW order; verify pulse rating, switch resistance/drive and charge injection. 2N7002KQB is a candidate, not selected; actual Rr at temperature and logic drive must be checked.
+
+Python endpoint enumeration of 16384 combinations: V5=4.9/5.1 V, Vref=2.5(1±0.0015) V, Rs ±0.1%, effective total C ±1%, four difference-amplifier resistors independently ±0.1%, aggregate Vset error ±1 mV, upper and lower threshold errors ±5 mV (around Vref and 0.04 Vref respectively), Rr=47/50 Ω, tH,tL=30/100 ns independently. Calculate exact nominal difference-amplifier resistor-ratio equation for every combination. Results fs=192.136–207.733 kHz, Gm=0.374011–0.394008 V^-1, charge fraction 0.944063–0.961700. All sampled endpoints meet 190–210 kHz, but assumptions on effective capacitance, comparator delay, reset resistance, reference and current linearity are not guaranteed bounds. No guarantee for continuous tolerance set or actual circuit. Validate oscillator standalone with actual models, temperature/supply, startup and loading; add trim/calibration or redesign if necessary.
+
+### CALC-105: Real PWM gain and loop handoff
+
+During ramp rise and with reset blanking, d=(Vc−VL)/(S Ts) for VL<Vc<VH. Clip to [0,tcharge/Ts] in this simplified oscillator; separate intended 0.9 maximum duty and cycle-by-cycle protection still needed.
+
+$$
+G_m=\frac{\partial d}{\partial V_c}=\frac1{ST_s}=0.386378\,{\rm V^{-1}}.
+$$
+
+Nominal gain is 3.41% below earlier ideal 0.4. Normal operating duty .399–.602 requires Vc=1.084–1.610 V; previous load-stress .1547–.8391 requires .452–2.223 V. 90% duty corresponds to 2.381 V nominal, not 2.25 V. The natural reset blanking alone gives about 95.61% maximum duty, so it does not enforce the assumed 90% cap. The reset/clock and PWM propagation delay must be assessed together; the previous 2.5 µs effective delay remains hypothetical. Do not simply set Vc max to 2.25 V without reconsidering duty limit. Prefer a clock-relative limit or tolerance-aware clamp, to be analyzed next.
+
+Reevaluate CALC-101 rounded RC, Riso=22 Ω, 10 MHz single-pole dual op-amp, nominal input filter, hypothetical exact 2.5 µs delay at nominal Gm:
+
+| Vin / Pout | Crossover kHz | PM degrees |
+|---|---:|---:|
+| 24 V / 50 W | 6.130 | 74.61 |
+| 24 V / 125 W | 5.595 | 89.16 |
+| 36 V / 50 W | 7.941 | 66.65 |
+| 36 V / 125 W | 7.666 | 75.45 |
+
+Across the four nominal plants and both sampled Gm endpoints, one gain crossing in 1 Hz–100 kHz, crossover 5.461–8.049 kHz, PM 66.51–90.03 degrees. No simultaneous full plant/RC/oscillator tolerance or transient rerun. Keep previous compensator candidate for validation; no final BOM.
+
+Oscillator provisional 5 V rail allocation 3 mA including 1.3 mA typical dual op-amp quiescent, 0.520 mA charge current, 0.143 mA divider, 0.1 mA reference-divider load, 0.08 mA typical comparator pair and logic/gate/other reserve. Actual 5 V and reference source/sink currents depend on operation; do not treat these as maximum guaranteed. Combined with prior 2 mA error-amplifier allocation, 5 mA of 15 mA analog budget provisionally reserved. Local 100 nF bypass for each IC, short quiet timing-capacitor return, keep reset pulse and logic return away from precision reference and error input, inspect ground coupling. Manufacturer sources: [OPA2325 family](https://www.ti.com/product/OPA325), [TLV3202](https://www.ti.com/product/TLV3202), [SN74LVC2G02](https://www.ti.com/product/SN74LVC2G02), [BSS84](https://www.nexperia.com/product/BSS84), [2N7002KQB](https://www.nexperia.com/product/2N7002KQB). Python piecewise analytical calculations and frequency evaluation performed, not LTspice or actual macro-model transient simulation. Next PWM comparator and qualified pulse logic; PDF render pending.
+
+
 Remaining analog blocks pending.
 
 
@@ -7018,3 +7080,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.54 draft | Added CALC-093–095 full nonlinear averaged model, nominal poles, load and line transient screening, CTRL-004 reference and sampled transient figure. Repaired six standalone display-math delimiters from Section 3.6. Hardware verification remains pending. |
 | 0.5.55 draft | Added CALC-096–099 provisional auxiliary architecture, current/thermal and precision-reference budgets, sequencing and efficiency handoff. No approved BOM or hardware verification. |
 | 0.5.56 draft | Added CALC-100–102 buffered Type III implementation, finite gain and 4608-case RC/plant frequency screen, OPA2325 provisional candidate and error/drive budget. No op-amp macro-model or hardware validation. |
+| 0.5.57 draft | Added CALC-103–105 reference-derived constant-current ramp oscillator, reset/timing tolerance screening and updated PWM gain. No actual oscillator simulation, part approval or hardware verification. |
