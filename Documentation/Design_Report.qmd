@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.53 draft"
+subtitle: "Engineering Design Report | v0.5.54 draft"
 lang: en
 format:
   typst:
@@ -6693,9 +6693,9 @@ Reproducible script: [CTRL-002_Type_III_Compensator.m](../MATLAB/CTRL-002_Type_I
 
 Use the local buck model from CALC-080–082, with $Z=Z_s+Z_p$, $Z_s=r_b+sL$, and $Z_p=R(1+sr_CC)/(1+sC(R+r_C))$. Define $H=\beta G_m G_c e^{-sT_d}$, where the exact normalized Type III candidate uses K=2439.84 per second, two zeros at 1.3 kHz, poles at 80 and 100 kHz, and hypothetical delay Td=2.5 µs. At fixed reference and load, duty perturbation is $ \hat d=-H\hat v_o $. Using $\hat i_g=D\hat i_L+I_L\hat d$ and $\hat i_L=(E\hat d+D\hat v_g)/Z$, derive
 
-$
+$$
 Y_{in,cl}=\frac{D^2-DI_L H Z_p}{Z+HEZ_p},\qquad Z_{in,cl}=1/Y_{in,cl}.
-$
+$$
 
 The DC limit is $Z_{in,cl}(0)=-E/(DI_L)$, not the positive fixed-duty input resistance. Nominal values at 24 V/50 W, 24 V/125 W, 36 V/50 W, 36 V/125 W are respectively -11.504, -4.554, -25.570, -10.125 ohm. The ideal constant-power approximation is -Vg²/Po. Actual auxiliary and switching losses are excluded.
 
@@ -6703,9 +6703,9 @@ The DC limit is $Z_{in,cl}(0)=-E/(DI_L)$, not the positive fixed-duty input resi
 
 With ideal upstream source AC-shortened, use nominal Lf=10 µH, rf=11.397 mΩ, Cf=68 µF, rcf=9.9423 mΩ and series damping branch Rd=0.38 Ω total, Cd=272 µF. These are provisional effective values. Source cable, supply impedance, ESL and nonlinear magnetics excluded.
 
-$
+$$
 Z_f=\left[\frac{1}{r_f+sL_f}+\frac{sC_f}{1+sr_{cf}C_f}+\frac{sC_d}{1+sR_dC_d}\right]^{-1}.
-$
+$$
 
 The undamped ideal LC reference frequency is 6.103 kHz, close to the control bandwidth. At 1 Hz–100 kHz, the undamped filter has a peak impedance of 6.896 Ω near 6.105 kHz, while the damped filter has 0.388 Ω peak near 5.16 kHz. The interface characteristic factor is $1+Z_fY_{in,cl}$. The Middlebrook sufficient small-gain screen is $|Z_fY_{in,cl}|<1$ if each subsystem is internally stable and the inequality holds across frequency. Use -6 dB as an illustrative engineering margin, not a formal requirement. Exceeding unity does not by itself prove instability; Nyquist analysis is needed.
 
@@ -6722,9 +6722,9 @@ A 5184-point illustrative Cartesian sweep combines four line/load corners, L=26.
 
 With duty perturbation and source small-signal voltage zero, $\hat v_g=-Z_f(D\hat i_L+I_L\hat d)$. Hence
 
-$
+$$
 G_{vd,f}=\frac{Z_p(E-DI_LZ_f)}{Z+D^2Z_f},\qquad T_f=HG_{vd,f}.
-$
+$$
 
 | Input/output | Local fc (kHz) | Local PM (deg) | Filtered fc (kHz) | Filtered PM (deg) |
 |---|---:|---:|---:|---:|
@@ -6734,6 +6734,68 @@ $
 | 36 V/125 W | 8.000 | 73.20 | 7.962 | 76.08 |
 
 These nominal margins include the hypothesized exact frequency-domain delay. They do not prove internal stability for the complete implementation. Retain the existing damping branch for further validation; do not remove it to save cost or volume without redesign. The input filter may interact even at light load; the worst sampled ratio is not necessarily the minimum DC input resistance. PWM delay, op-amp, actual parts, source impedance, high-frequency effects, startup, saturation and R07/R10 remain open. Python frequency screening performed; MATLAB script [CTRL-003](../MATLAB/CTRL-003_Input_Filter_Interaction.m) prepared but not executed. Reference: R. D. Middlebrook, Input Filter Considerations in Design and Application of Switching Regulators (1976); Erickson and Maksimovic, Fundamentals of Power Electronics, Ch. 10. Next Section 3.7 full closed-loop transient verification.
+
+
+
+## Closed-loop stability and transient simulations
+
+### CALC-093: Nonlinear averaged complete-system model
+
+The nominal plant and exact Type III candidate from CALC-086–092 are retained. R05 specifies 11.2–16.8 V during resistive load changes. R03 specifies 13.58–14.42 V static output; time to stay within this band is a diagnostic, not a specified settling-time requirement. The load steps are 3.92 to 1.568 ohm and back (50 and 125 W at nominal 14 V); the ideal 5.357 A load-current difference gives an initial approximate capacitive droop rate of 78.8 mV/µs at 68 µF. The actual resistive current depends on terminal voltage.
+
+Physical state vector is (i_f, v_f, v_d, i_L, v_C), capacitor voltages defined across ideal capacitances. The algebraic input rail and output terminal voltage follow KCL:
+
+$$
+v_{\rm local}=\frac{r_{cf}R_d(i_f-di_L)+R_dv_f+r_{cf}v_d}{R_d+r_{cf}},\quad
+v_o=\frac{R(v_C+r_Ci_L)}{R+r_C}.
+$$
+
+$$
+i_d=\frac{v_{\rm local}-v_d}{R_d},\quad
+L_f\dot i_f=V_g-r_fi_f-v_{\rm local},\quad
+C_f\dot v_f=i_f-di_L-i_d,\quad C_d\dot v_d=i_d.
+$$
+
+$$
+L\dot i_L=d v_{\rm local}-(1-d)V_F-v_o-[r_L+dr_Q+(1-d)r_D]i_L,\quad
+C\dot v_C=i_L-v_o/R.
+$$
+
+The normalized controller H=Gc/14 with K=2439.84 per second, double zero at 1.3 kHz and poles at 80/100 kHz is driven by 14-v_o. The hypothetical 2.5 µs delay is represented by second-order Padé, numerator 1-sTd/2+(sTd)^2/12 and denominator 1+sTd/2+(sTd)^2/12. Use deviation controller states about initial duty from CALC-075; clip resulting duty to [0,0.9] as an illustrative bound, without anti-windup or current limiting. At equilibrium i_f=D I, v_f=v_d=V_g-r_fDI, v_C=14 V. Normalized time u=1e5 t improves numerical conditioning. This is not an actual PWM model; duty saturation and delay ordering are approximations.
+
+The numerical Jacobian of the ten-state model at nominal equilibria (finite central difference 1e-6) yields rightmost real pole parts -2268.82, -2298.94, -2803.01, -2842.33 per second for 24 V/50 W, 24 V/125 W, 36 V/50 W, 36 V/125 W respectively. All poles in these four Padé averaged models are in the left half-plane. This is not hardware stability verification.
+
+### CALC-094: Load-step averaged transient screening
+
+Python/SciPy DOP853 integrates from the pre-step steady operating point for 1 ms, normalized max step 0.2 (2 µs physical), relative tolerance 1e-9, absolute tolerance 1e-10, 0.25 µs output sampling. The voltage extrema and settling times below are sampled. Repeating 24 V upward load and 36 V downward load with max step 1 µs reproduced the displayed results. Switching ripple, ESL and actual amplifier dynamics are omitted.
+
+| Input | Load change (W at 14 V) | Minimum V | Maximum V | Band return (µs) | Duty min/max | Mean inductor current max (A) |
+|---:|---|---:|---:|---:|---|---:|
+| 24 V | 50 to 125 | 12.624 | 14.230 | 99.0 | .580/.789 | 9.796 |
+| 24 V | 125 to 50 | 13.693 | 15.500 | 96.3 | .401/.620 | 8.929 |
+| 36 V | 50 to 125 | 12.887 | 14.134 | 79.0 | .384/.590 | 9.676 |
+| 36 V | 125 to 50 | 13.838 | 15.196 | 78.3 | .207/.420 | 8.929 |
+
+![Nominal 24 V load-step averaged output voltage, sampled points from SciPy integration.](Figures/ctrl004-load-transients.svg){width=100%}
+
+All four nominal averaged cases satisfy the R05 numerical voltage envelope; worst undershoot 9.83%, overshoot 10.71%. The reported current maxima are switching-period averages, not peak semiconductor/inductor currents.
+
+Targeted illustrative stress case: L=39.6 µH, C=54.4 µF, rc=0, Lf=12 µH, Cf=60.5028 µF, rcf=0, Rd=.456 ohm, Cd=217.6 µF. Same controller. Four load transitions give respective Vout min/max 12.313/14.264, 13.633/15.872, 12.610/14.159, 13.807/15.515 V. The sampled duty maximum is .8391 at 24 V upward load; minimum .1547 at 36 V downward load. All four stress cases remain in the R05 envelope, but this is not an exhaustive transient tolerance sweep.
+
+### CALC-095: Line-step response and open risks
+
+An additional ideal 24 to 36 V and 36 to 24 V step with resistive load unchanged gives the following results. These are exploratory tests, not the R05 load-step requirement. No input slew or source impedance is included.
+
+| Input step | Load | Vout min/max (V) | Band return (µs) | Local rail min/max (V) | Mean iL min/max (A) |
+|---|---:|---|---:|---|---|
+| 24 to 36 V | 50 W | 14.000/17.149 | 764.0 | 23.976/39.915 | 3.163/6.830 |
+| 36 to 24 V | 50 W | 10.594/14.000 | 805.5 | 20.261/35.984 | .226/4.601 |
+| 24 to 36 V | 125 W | 14.000/17.084 | 769.3 | 23.939/39.974 | 8.929/12.716 |
+| 36 to 24 V | 125 W | 10.756/14.000 | 814.5 | 20.124/35.959 | 4.997/8.929 |
+
+The light-load downward line step approaches zero mean inductor current; CCM may be violated, so numerical prediction needs a switching model. The heavy-load upward step gives mean inductor current 12.716 A, beyond normal magnetic screening current; actual instantaneous peak, saturation and current protection must be evaluated. The input rail reaches approximately 39.97 V despite the 36 V final source; local transient stress matters. The output exceeds the illustrative ±20% envelope during ideal line steps; R05 applies to load steps, so this is not a formal R05 failure. Source slew definition, line feedforward (if appropriate), compensation refinement and current protection are follow-up candidates; no change to the existing controller or filter is approved here. 44 V/1 ms survival (R02), startup inrush and startup output overshoot remain separate open tests. No simulated current limit or actual device models. The next phase designs analog reference, ramp, error amplifier, driver and protection, then switching-model checks.
+
+Reproducible MATLAB reference [CTRL-004](../MATLAB/CTRL-004_Closed_Loop_Transients.m) prepared; MATLAB not executed. Python simulation results are not LTspice or measured results. R05 and R10 remain unverified at hardware level. PDF render pending.
 
 
 # Analog control and protection
@@ -6842,3 +6904,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.51 draft | Added CALC-083–085 local plant frequency response, operating-corner and illustrative L/C/ESR sensitivity, analytical Bode figure and CTRL-001 MATLAB script; MATLAB execution and compensation remain pending. |
 | 0.5.52 draft | Added CALC-086–089 discrete PWM/feedback gain, Type III design and sampled corner margins, exact RC mapping and rounded candidate, analytical loop Bode figure and CTRL-002 MATLAB script. No hardware selection, MATLAB execution or R10 verification. Corrected Section 3.4 display math delimiters. |
 | 0.5.53 draft | Added CALC-090–092 closed-loop input admittance, damped/undamped minor-loop screening, 5184 illustrative corners and filter-modified loop, CTRL-003 script. No MATLAB execution or hardware validation. |
+| 0.5.54 draft | Added CALC-093–095 full nonlinear averaged model, nominal poles, load and line transient screening, CTRL-004 reference and sampled transient figure. Repaired six standalone display-math delimiters from Section 3.6. Hardware verification remains pending. |
