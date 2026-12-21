@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.51 draft"
+subtitle: "Engineering Design Report | v0.5.52 draft"
 lang: en
 format:
   typst:
@@ -6542,13 +6542,13 @@ The local power stage from CALC-080–082 is evaluated before designing the comp
 
 For the polynomial coefficients a2, a1 and a0 in CALC-080, the standard form is
 
-$
+$$
 G_{vd}(s)=G_0\frac{1+s/\omega_z}{1+2\zeta s/\omega_0+(s/\omega_0)^2},\quad
 G_0=\frac{ER}{a_0},\quad
 \omega_0=\sqrt{\frac{a_0}{a_2}},\quad
 \zeta=\frac{a_1}{2\sqrt{a_0a_2}},\quad
 \omega_z=\frac{1}{r_CC}.
-$
+$$
 
 At 36 V / 125 W, G0=35.859 V/duty, f0=3364.78 Hz, damping ratio=0.2550, Q=1.961 and ESR zero=100.84 kHz. Substitute s=jω to compute 20 log10(|G|) and phase. The LC poles give an approximately −40 dB/decade roll-off above resonance; ESR zero eventually adds +20 dB/decade and phase lead in the mathematical model. The averaged model is most reliable well below switching frequency; above 20 kHz (fs/10) is an illustrative screening region, not a strict validity boundary. Actual PWM delay, ESL and parasitics require further verification.
 
@@ -6576,9 +6576,9 @@ The nominal loaded output impedance rises near LC resonance, while open-loop inp
 
 Higher input voltage increases duty-to-output gain. At light load the larger load resistance gives weaker LC damping; 36 V / 50 W is a critical candidate for loop design. The resonant peak frequency differs from the natural frequency.
 
-$
+$$
 \frac{\delta f_0}{f_0}\approx-\frac{1}{2}\frac{\delta L}{L}-\frac{1}{2}\frac{\delta C}{C}.
-$
+$$
 
 At 36 V / 125 W, illustrative 26.4–39.6 µH and 54.4–81.6 µF sweeps move the natural frequency from 2.804 to 4.206 kHz. These are screening limits, not guaranteed selected-component tolerances. At nominal L and C, reducing ESR from 23.21 mΩ to 5 mΩ reduces damping from 0.255 to 0.243 and moves the ESR zero from 100.84 to 468.10 kHz. Zero ESR gives damping 0.240; the ESR zero disappears.
 
@@ -6588,6 +6588,103 @@ At 5 kHz the nominal plant phase is -145.06 degrees; at 10 kHz it is -163.38 deg
 
 Reproducible script: [CTRL-001_Plant_Frequency_Response.m](../MATLAB/CTRL-001_Plant_Frequency_Response.m). The script creates all four transfer functions, four-corner Bode overlays, pole maps, an illustrative small duty step, an L/C/ESR sweep and a state-space complex frequency-point cross-check. Numerical tables here were independently evaluated with Python, not by executing MATLAB. MATLAB execution, switching-model comparison, PDF render, actual parts, loop crossover and R10 verification remain pending. No controller hardware has been selected.
 
+
+## Type III compensator design
+
+The local CCM power stage of Sections 3.1–3.4 is the starting point for a discrete voltage-mode controller. This is an analytical candidate, not a final controller schematic or a verification of R10. The PWM ramp, reference, phase-margin target, delay and compensator values are illustrative pending designer review. Input-filter dynamics are still excluded.
+
+### CALC-086: Loop architecture, modulator and feedback
+
+Define the positive error as $e=v_{\rm ref}-\beta v_o$ and the return ratio as $T(s)=G_c(s)G_m(s)G_{vd}(s)\beta$, with negative feedback at the summing junction. For an ideal rising sawtooth from 0 to 2.5 V, PWM output high while the ramp is below the control voltage, and no saturation:
+
+$$
+D=\frac{V_c}{V_{\rm ramp,pp}},\quad
+G_m=\frac{\hat d}{\hat v_c}=\frac{1}{2.5}=0.4\ {\rm V}^{-1}.
+$$
+
+Use illustrative $V_{\rm ref}=2.5$ V and an ideally buffered resistive divider, so $\beta=2.5/14=0.178571$ (e.g. 46 kΩ upper and 10 kΩ lower). The nominal duty range 0.399–0.602 corresponds to 1.00–1.51 V control voltage; 2.5 V reference and ramp are not selected hardware specifications. The product $G_m\beta=1/14$. Without a buffer, compensation network loading and the divider must be modeled together.
+
+### CALC-087: Type III pole-zero placement and gain normalization
+
+A voltage-mode buck has two LC poles. A Type II compensator has only one lead zero and provides limited positive phase; a Type III compensator can provide net positive phase above the two zeros while retaining integral action for small DC tracking error. With ideal circuitry,
+
+$$
+G_c(s)=K\frac{(1+s/\omega_{z1})(1+s/\omega_{z2})}{s(1+s/\omega_{p1})(1+s/\omega_{p2})}.
+$$
+
+The pole at the origin gives integration, the real zeros increase the gain slope and add phase near the plant LC resonance, and the two upper poles reduce high-frequency gain and lead. They do not exactly cancel the complex LC poles. The phase at a chosen frequency is
+
+$$
+\angle G_c(j2\pi f)=-90^\circ+\tan^{-1}(f/f_{z1})+\tan^{-1}(f/f_{z2})-\tan^{-1}(f/f_{p1})-\tan^{-1}(f/f_{p2}).
+$$
+
+Choose an illustrative 60-degree nominal phase-margin target while screening a conditional 50-degree floor over sampled plant variation. This is not a specified MIT margin. Initial 10 kHz target with zeros 1.5 kHz and poles 50/100 kHz gives only 43.97 degrees minimum margin in the 72-case sensitivity sweep when an illustrative 2.5 µs delay is included. A trial 8 kHz target with zeros 1 kHz and poles 60/100 kHz produces three gain crossings at several low-line conditions; do not accept merely the last crossover margin. Adopt the following **candidate for review**: 8 kHz nominal crossover (4% of 200 kHz switching frequency), coincident zeros at 1.3 kHz and poles at 80 and 100 kHz. Both high-frequency poles are screening locations, not validated PWM/noise dynamics. They are not exact cancellations of an unselected output capacitor ESR zero.
+
+Writing $G_c=KF$, calculate at 36 V / 125 W:
+
+$$
+K=\frac{1}{|F(j2\pi f_c)G_m\beta G_{vd}(j2\pi f_c)|}.
+$$
+
+At 8 kHz the plant has magnitude 7.48117 V/duty (17.48 dB), phase -160.857 degrees; required compensator magnitude 1.87137 (5.44 dB). The candidate has K=2439.84393 s^-1 and compensator phase +61.256 degrees. An illustrative half-switching-period equivalent delay, not a measured PWM delay, adds 7.2 degrees at 8 kHz. The phase margin is therefore 73.20 degrees with this illustrative delay (80.40 without it).
+
+### CALC-088: Corner and sensitivity screening
+
+| Input / output | Crossover (Hz) | Phase margin without delay (deg) | Phase margin with 2.5 µs delay (deg) |
+|---|---:|---:|---:|
+| 24 V / 50 W | 6375.06 | 72.59 | 66.85 |
+| 24 V / 125 W | 6163.85 | 83.26 | 77.71 |
+| 36 V / 50 W | 8180.08 | 73.11 | 65.74 |
+| 36 V / 125 W | 8000.00 | 80.40 | 73.20 |
+
+![Analytical return ratio at the nominal line/load corners, with illustrative delay. The region above fs/10 is screening only.](Figures/type-iii-loop-corners.svg){width=100%}
+
+The 72-point Cartesian sweep comprises the four line/load corners, three each of L=26.4/33/39.6 µH and effective C=54.4/68/81.6 µF, and two ESR values (0 and 23.21 mΩ). In the sampled 1 Hz–100 kHz range each exact candidate magnitude curve has one gain crossing. Crossover spans 4692.49–11938.46 Hz; minimum illustrative delayed phase margin is 56.54 degrees at 36 V/50 W, 26.4 µH, 54.4 µF and zero ESR. It is wrong to infer full regulated-converter stability from this sampled local calculation; continuous variation, compensation tolerance, ramp/reference tolerance, op-amp finite gain/phase, nonlinear duty limits and input-filter interaction remain open.
+
+### CALC-089: Physical op-amp impedance network
+
+Use an ideally buffered sense voltage at the input, noninverting terminal at Vref, and inverting input at the summing node. Let input impedance be $Z_i=R_1\parallel(R_3+1/(sC_3))$ and feedback impedance $Z_f=(R_2+1/(sC_1))\parallel1/(sC_2)$. All parallel branches span the same two terminals; R2 and C1 are in series and R3 and C3 are in series. The signed AC transfer from sense voltage to control voltage is $-Z_f/Z_i$; the positive error-to-control compensator is $G_c=Z_f/Z_i$.
+
+$$
+Z_i=\frac{R_1(1+sR_3C_3)}{1+s(R_1+R_3)C_3},\qquad
+Z_f=\frac{1+sR_2C_1}{s(C_1+C_2)[1+sR_2C_1C_2/(C_1+C_2)]}.
+$$
+
+Hence the exact (ideal amplifier) mapping is
+
+$$
+K=\frac{1}{R_1(C_1+C_2)},\quad
+f_{z1}=\frac{1}{2\pi R_2 C_1},\quad
+f_{z2}=\frac{1}{2\pi (R_1+R_3) C_3},
+$$
+$$
+f_{p1}=\frac{C_1+C_2}{2\pi R_2 C_1 C_2},\quad
+f_{p2}=\frac{1}{2\pi R_3 C_3}.
+$$
+
+Choosing a provisional impedance scale R1=10 kΩ, solve exactly:
+
+$$
+C_\Sigma=\frac{1}{KR_1},\quad C_1=C_\Sigma(1-f_{z1}/f_{p1}),\quad C_2=C_\Sigma f_{z1}/f_{p1},
+$$
+$$
+R_2=\frac{1}{2\pi f_{z1}C_1},\quad
+R_3=\frac{R_1 f_{z2}}{f_{p2}-f_{z2}},\quad
+C_3=\frac{1}{2\pi f_{p2}R_3}.
+$$
+
+| Element | Calculated | Illustrative rounded |
+|---|---:|---:|
+| R1 | 10 kΩ | 10 kΩ |
+| R2 | 3.03637 kΩ | 3.01 kΩ |
+| R3 | 131.712 Ω | 133 Ω |
+| C1 | 40.3202 nF | 39 nF |
+| C2 | 666.026 pF | 680 pF |
+| C3 | 12.0835 nF | 12 nF |
+
+Rounded poles/zeros are 1.356 kHz, 1.309 kHz, 79.114 kHz, 99.721 kHz, respectively; K=2520.16 s^-1. The rounded candidate nominal 36 V/125 W crossover is 7913.74 Hz and illustrative delayed PM is 72.83 degrees. Across the same 72 sampled plants, one gain crossing in the sampled band, 4660.52–11795.63 Hz crossover, 56.35 degrees minimum delayed PM. Independently evaluating the rational no-delay closed-loop polynomial for this rounded network gives maximum pole real part -2322.79 rad/s over the sampled plants. This pole check does not include delay/filter dynamics. The feedback capacitor at DC leaves an integrator; saturation, startup recovery and anti-windup need explicit circuitry. The small R3 and C3 branch can load the divider buffer at high frequencies; impedance scaling, amplifier drive ability, gain-bandwidth, slew rate, noise gain, reference and supply headroom must be reviewed when implementing analog circuits.
+
+Reproducible script: [CTRL-002_Type_III_Compensator.m](../MATLAB/CTRL-002_Type_III_Compensator.m). All stated numerical screening results were independently calculated using Python/SciPy; MATLAB execution, LTspice switching validation and PDF render are pending. Next: input-filter interaction with the controlled converter, then complete closed-loop transient design. R10 remains unverified and no final op-amp, comparator, PWM generator, or component values have been approved.
 
 # Analog control and protection
 
@@ -6627,6 +6724,8 @@ No current-design simulation or hardware measurement has been completed in this 
 - [Measurement of Power Dissipation Due to Parasitic Capacitances of Power MOSFETs](https://doi.org/10.1109/ACCESS.2020.3030269), IEEE Access, 2020, capacitive energy accounting.
 
 - Texas Instruments, [Reverse recovery loss, SSZTC00](https://www.ti.com/document-viewer/lit/html/SSZTC00/GUID-550872BE-8307-4DE5-ADD0-200AB8C04558), recovery charge and switching-loss estimate.
+
+- Texas Instruments, [Switch-mode power converter compensation made easy](https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/5706.COMPENSATION.pdf), Power Supply Design Seminar 2016/17, p. 20, voltage-mode buck compensation. The exact buffered impedance network above is derived independently.
 
 # Revision history
 
@@ -6691,3 +6790,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.49 draft | Added CALC-077–079 ESR-aware state averaging, linearized local-rail model, numerical state matrices/poles and DC cross-check. Dynamic filter and switching verification pending. |
 | 0.5.50 draft | Added CALC-080–082 four power-stage transfer functions/impedances, numerical coefficients and independent algebraic frequency-point cross-check; MATLAB and switching validation pending. |
 | 0.5.51 draft | Added CALC-083–085 local plant frequency response, operating-corner and illustrative L/C/ESR sensitivity, analytical Bode figure and CTRL-001 MATLAB script; MATLAB execution and compensation remain pending. |
+| 0.5.52 draft | Added CALC-086–089 discrete PWM/feedback gain, Type III design and sampled corner margins, exact RC mapping and rounded candidate, analytical loop Bode figure and CTRL-002 MATLAB script. No hardware selection, MATLAB execution or R10 verification. Corrected Section 3.4 display math delimiters. |
