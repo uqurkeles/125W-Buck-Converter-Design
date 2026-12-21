@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.55 draft"
+subtitle: "Engineering Design Report | v0.5.56 draft"
 lang: en
 format:
   typst:
@@ -6859,6 +6859,57 @@ Manufacturer references (checked for candidate specifications):
 - [REF34xx datasheet](https://www.ti.com/lit/ds/symlink/ref34.pdf), SBAS804G, sections 6.5 and 9.2.
 
 
+
+## Error amplifier and Type III compensation circuit
+
+### CALC-100: Buffered sense and impedance network
+
+Retain CALC-089 rounded RC values (R1=10 kΩ, R2=3.01 kΩ, R3=133 Ω, C1=39 nF, C2=680 pF, C3=12 nF). A dual op amp provides a unity-gain sense buffer U1A and inverting error amplifier U1B (noninverting input at precision 2.5 V). The 46 kΩ/10 kΩ divider has Thévenin resistance 8.214 kΩ; without buffering this becomes part of the input impedance and changes compensation. At DC it also changes the bias-current sensitivity. Use a provisional 22 Ω series isolation resistor outside the buffer's local feedback loop, between buffer output and compensation network. It is not a demonstrated capacitive-load stability solution.
+
+$$
+Z_i=R_1\parallel(R_3+1/(sC_3)),\qquad Z_f=(R_2+1/(sC_1))\parallel1/(sC_2),\qquad G=Z_f/(R_{\rm iso}+Z_i).
+$$
+
+U1B's signed sense-to-control gain is negative; loop convention uses positive G. Its noise gain (reference or input voltage noise to output for ideal amplifier) is NG=1+G, a complex function, not 1+|G|. Reference is assumed AC stiff. DC integrator requires an explicit startup/disable and anti-windup strategy, not a permanent parallel feedback resistor inserted without reanalysis. Buffer feedback senses the output before Riso. Protect sense input against powered-off and abnormal output conditions; no internal ESD diode is assumed to be a functional clamp. Actual circuit connections and local decoupling require later schematic review.
+
+### CALC-101: Finite amplifier gain and numerical screening
+
+Use a one-pole illustrative op-amp model A(s)=A0/(1+s A0/(2π GBW)), A0=1e5 (100 dB), with 10 MHz typical GBW as candidate. For the inverting amplifier, KCL with finite open-loop gain yields:
+
+$$
+G_{\rm EA}=\frac{G}{1+(1+G)/A},\quad G_{\rm buf}=\frac{A}{1+A},\quad G_{\rm actual}=G_{\rm EA}G_{\rm buf}.
+$$
+
+Ignore output impedance, additional poles, input capacitance and common-mode dynamics. This simplified model is useful near power-loop crossover but cannot establish local op-amp stability. At 8 kHz |NG|=2.492, |G|=1.837, |G_actual/G| magnitude change +0.0108 dB, phase change -0.135 degrees; at 12 kHz |NG|=3.289 and phase change -0.229 degrees; at 80 kHz |NG|=10.271 and phase change -5.153 degrees. The finite gain also limits DC integrator gain. Evaluate noise gain across frequency, not solely signal gain. The low-frequency NG grows because of the integrating network, so a fixed NG rule is not a complete local stability test.
+
+Using CALC-092 filtered plant and hypothetical exact 2.5 µs delay, Python evaluated 5000 logarithmic points from 1 Hz to 100 kHz, interpolating gain crossings and phase. Nominal input filter, rounded RC values, 22 Ω isolation:
+
+| Vin / Pout | Crossover (kHz) | Phase margin (deg) |
+|---|---:|---:|
+| 24 V / 50 W | 6.267 | 74.10 |
+| 24 V / 125 W | 5.743 | 88.25 |
+| 36 V / 50 W | 8.133 | 66.39 |
+| 36 V / 125 W | 7.862 | 74.93 |
+
+At 36 V/125 W without Riso (same finite model), fc=7.881 kHz and PM=75.62 degrees. At 72 discrete output-plant corners from CALC-088, minimum delayed PM=55.91 degrees (10 MHz model), 55.64 degrees (5 MHz illustrative sensitivity), 56.05 degrees (20 MHz model); nominal input filter throughout. Adding 64 combinations of independent ±1% compensation resistors and ±5% capacitors at 10 MHz yields 4608 cases with one sampled crossing each, fc=4.055–12.408 kHz and minimum PM=53.92 degrees at 36 V/50 W, L=26.4 µH, Co=54.4 µF, rc=0; R1/R2/R3 deviations -/+ /+, C1/C2/C3 -/+/+. Riso fixed, no simultaneous input filter tolerance, delay variation, divider tolerance or true amplifier parasitics. This is illustrative frequency screening, not a guaranteed worst case, gain-margin or full Nyquist verification.
+
+### CALC-102: Amplifier candidate and accuracy/drive budget
+
+| Candidate | Typical GBW | Typical slew rate | Max initial offset at 25°C | Typical supply current/channel |
+|---|---:|---:|---:|---:|
+| OPA2325 | 10 MHz | 5 V/µs | 150 µV | 0.65 mA |
+| OPA2320 | 20 MHz | 10 V/µs | 150 µV | 1.5 mA |
+| TLV9062 | 10 MHz | 6.5 V/µs | 1.6 mV | 0.538 mA |
+
+All are dual rail-to-rail input/output candidates at 5 V. Prefer OPA2325 provisionally: 10 MHz sufficient for the simplified loop model, low offset and 1.3 mA typical dual supply current versus 3 mA for OPA2320. Allocate 2 mA provisionally for quiescent current of both channels, with dynamic load separately budgeted; this is not a guaranteed maximum. Datasheet product pages: [OPA2325](https://www.ti.com/product/OPA2325), [OPA2320](https://www.ti.com/product/OPA2320), [TLV9062](https://www.ti.com/product/TLV9062). Typical specs are not guaranteed across temperature and load. Actual output swing and drive, phase margin with network load, supply current, offset drift and overload recovery need macro-model and bench verification.
+
+The normal sense/common-mode point is 2.5 V; nominal Vc is 1.00–1.51 V; CALC-094 stress duty range 0.1547–0.8391 corresponds to 0.387–2.098 V at 2.5 V ramp. Example full permitted 0–90% duty corresponds to 0–2.25 V, but rail-to-rail output does not guarantee exact 0 V: independent logic disable is required. A 2.25 Vpp sinusoid at 8 kHz needs SR=2πf×1.125 V=0.05655 V/µs; this is illustrative, not an actual maximum slew demand. At 200 kHz, 100 mVpp output ripple yields 8.93 mV peak sense ripple; |Riso+Zi|=166.7 Ω gives about 53.6 µA peak buffer load for that sinusoidal component. Transients, reference noise and parasitic load must be checked; the 133 Ω branch can present a low dynamic impedance.
+
+Two independent 150 µV initial input offsets can add to 300 µV equivalent sense error; output error <=1.68 mV at 25°C in the high-gain approximation. Add to CALC-098 partial 43.9 mV to obtain 45.6 mV, excluding offset drift, bias, reference regulation, divider TCR mismatch, finite DC gain, ground error and noise. 46 kΩ ratio target remains provisional. Use 1% resistors and 5% stable-dielectric capacitors as illustrative sensitivity ranges, prefer C0G/NP0 where practical (especially C2), verify actual temperature/DC-bias effects, availability and parasitics. Place feedback network close to inverting node, minimize switching-node coupling and use Kelvin output-return sense. 100 nF local 5 V bypass plus nearby bulk; reference AC impedance and comparator input loading remain to be designed.
+
+No actual op-amp macro-model, MATLAB, LTspice, PCB or PDF render run. No BOM approval. Retain rounded Type III values and candidate isolation resistor pending local amplifier stability checks; next oscillator/ramp generator. R03/R05/R10 remain unverified in hardware.
+
+
 Remaining analog blocks pending.
 
 
@@ -6966,3 +7017,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.53 draft | Added CALC-090–092 closed-loop input admittance, damped/undamped minor-loop screening, 5184 illustrative corners and filter-modified loop, CTRL-003 script. No MATLAB execution or hardware validation. |
 | 0.5.54 draft | Added CALC-093–095 full nonlinear averaged model, nominal poles, load and line transient screening, CTRL-004 reference and sampled transient figure. Repaired six standalone display-math delimiters from Section 3.6. Hardware verification remains pending. |
 | 0.5.55 draft | Added CALC-096–099 provisional auxiliary architecture, current/thermal and precision-reference budgets, sequencing and efficiency handoff. No approved BOM or hardware verification. |
+| 0.5.56 draft | Added CALC-100–102 buffered Type III implementation, finite gain and 4608-case RC/plant frequency screen, OPA2325 provisional candidate and error/drive budget. No op-amp macro-model or hardware validation. |
