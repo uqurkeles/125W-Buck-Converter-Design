@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.49 draft"
+subtitle: "Engineering Design Report | v0.5.50 draft"
 lang: en
 format:
   typst:
@@ -6417,6 +6417,122 @@ $$
 
 Both match CALC-076 numerically; this is an algebraic model check, not switching simulation validation. Dynamic input-filter coupling cannot be represented by the DCR alone. Next: derive control-to-output, line-to-output, output and input impedances from the state-space matrices. No new LTspice/MATLAB execution, PDF render, actual part selection, or closed-loop stability result.
 
+
+## Transfer functions and impedances
+
+### CALC-080: Transfer-function derivation by impedance representation
+
+Use the linearized two-state model CALC-077–079, with fixed nominal resistor R, independent local input rail, and positive extra current sink j at the output. Zero perturbation initial conditions give X=(sI-A)^(-1)BU and G=H(sI-A)^(-1)B+J. An independent algebraic circuit representation is useful. Define series impedance Zs=rb+sL and shunt impedance
+
+$$
+Z_p=R\parallel(r_c+1/(sC))
+=\frac{R(1+s r_c C)}{1+s C(R+r_c)}.
+$$
+
+The linearized source is vx_hat=E d_hat+D vg_hat, with E=Vg+VF-I(rQ-rD). Vg here is the local DC rail. KVL and KCL give
+
+$$
+\hat v_x=Z_s\hat i+\hat v_o,\quad
+\hat i=\hat v_o/Z_p+\hat j.
+$$
+
+Hence
+
+$$
+\hat v_o=\frac{Z_p}{Z_s+Z_p}(E\hat d+D\hat v_g)
+-\frac{Z_s Z_p}{Z_s+Z_p}\hat j.
+$$
+
+The common denominator, after multiplying by 1+s C(R+rc), is
+
+$$
+\Delta(s)=LC(R+r_c)s^2+
+[L+C r_b(R+r_c)+RCr_c]s+(R+r_b).
+$$
+
+With other perturbations zero,
+
+$$
+G_{vd}=\frac{E R(1+s r_c C)}{\Delta(s)},\qquad
+G_{vg}=\frac{D R(1+s r_c C)}{\Delta(s)}.
+$$
+
+Both share two LC poles and an ESR LHP zero. Their DC gains differ and their dimensions are V per unit duty and V/V. These are local open-loop power-stage functions; they exclude PWM modulator, feedback, delay, input-filter dynamics and switching parasitics. High-frequency extrapolation approaching a significant fraction of 200 kHz is not validated.
+
+![Conceptual small-signal circuit, controlled source and output disturbance sign convention.](Figures/small-signal-impedance.svg){width=95%}
+
+### CALC-081: Output and input impedance
+
+For positive current sink drawn from output, the conventional output impedance is
+
+$$
+Z_o=-\left.\frac{\hat v_o}{\hat j}\right|_{\hat d=\hat v_g=0}
+=Z_s\parallel Z_p
+=\frac{R(r_b+sL)(1+s r_c C)}{\Delta(s)}.
+$$
+
+The resistor R remains part of the model: this is the loaded, fixed-duty impedance, not the separately unloaded converter port impedance. DC Z_o=rb||R; inductor and capacitor resonant behavior affects load transients. The additional zeros are s=-rb/L and s=-1/(rc C). In the averaged model its high-frequency asymptote is R||rc, not an actual high-frequency measurement because ESL and other parasitics are omitted.
+
+Average local input current is ig=di, so ig_hat=D i_hat+I d_hat. At constant duty and zero load perturbation,
+
+$$
+Z_{in,ol}=\frac{\hat v_g}{\hat i_g}
+=\frac{Z_s+Z_p}{D^2}
+=\frac{\Delta(s)}{D^2[1+s C(R+r_c)]}.
+$$
+
+This is the buck input impedance downstream of the input filter; no filter capacitor/inductor is included. Its DC value is (R+rb)/D², positive for fixed duty. Z_in has the LC-related complex zeros and a real pole at -1/[C(R+rc)]. For future filter coupling also retain
+
+$$
+\left.\frac{\hat i_g}{\hat d}\right|_{\hat v_g=\hat j=0}
+=I+\frac{DE}{Z_s+Z_p}.
+$$
+
+Feedback changes input impedance; an ideal high-gain DC controller that holds output voltage and fixed resistor current constant implies E dhat+D vghat=0. Under this simplified conduction model, Zin,regulated(0)=-E/(I D). This is negative incremental resistance, not negative delivered DC power. An ideal lossless constant-power load gives -Vg²/Po. Actual closed-loop input impedance depends on controller bandwidth and losses; the ideal regulated result cannot replace a frequency-dependent closed-loop model. Section 3.6 will apply the filter interaction criterion after compensation.
+
+### CALC-082: Numerical reference and independent cross-check
+
+At CALC-079 36 V source/125 W output: R=1.568 Ω, L=33 µH, C=68 µF, rc=23.21 mΩ (allocation limit), rb=0.027962619 Ω, D=0.40373809, E=36.49820176 V, I=8.928571 A. Normalize denominator by LC(R+rc):
+
+$$
+p(s)=s^2+10782.37577s+4.469638127\,10^8.
+$$
+
+$$
+G_{vd}(s)=\frac{25295.96357s+1.602755124\,10^{10}}{p(s)}
+$$
+
+$$
+G_{vg}(s)=\frac{279.82047s+1.772945685\,10^8}{p(s)}
+$$
+
+$$
+Z_o(s)=\frac{0.02287145s^2+14510.75688s+1.227929839\,10^7}{p(s)}
+$$
+
+$$
+Z_{in,ol}(s)=
+\frac{2.190538561\,10^{-8}s^2+2.361920990\,10^{-4}s+9.79091467}
+{1.0820228\,10^{-4}s+1}.
+$$
+
+| Quantity | Reference |
+|---|---:|
+| Gvd(0) | 35.85872 V per unit duty |
+| Gvg(0) | 0.396664 V/V |
+| Zo(0) | 0.02747269 Ω |
+| Zin,ol(0) | 9.79091 Ω |
+| Zin,regulated(0), ideal DC control approximation | -10.12488 Ω |
+| LC natural frequency | 3364.78 Hz |
+| Damping ratio | 0.2550 |
+| ESR zero | 100.84 kHz (model extrapolation) |
+| Zo additional zero | 134.86 Hz |
+| Zin real pole | 1470.90 Hz |
+
+Evaluate complex transfer functions at 0, 100, 1000, 3364.777, 10000 and 20000 Hz independently both from state-space inverse and the impedance expressions. The maximum relative complex discrepancy across four functions and six frequencies was 5.5e-16 (floating-point agreement of two algebraic implementations, not switching/measurement validation). Example Gvd magnitude 31.09 dB DC, 36.95 dB at natural frequency, phase -88.09° there. The loaded fixed-duty Zo magnitude reaches 1.346 Ω at the natural frequency, despite DC impedance only 27.5 mΩ. This demonstrates why DC load regulation alone cannot establish transient performance.
+
+No MATLAB/LTspice execution, PDF render, actual components or closed-loop validation. Next Section 3.4: frequency response, operating-corner and provisional L/C/ESR sensitivity, MATLAB implementation and verification.
+
 # Analog control and protection
 
 Pending. This section will cover auxiliary supplies, reference, oscillator, PWM comparator, gate driver, sensing, protection and soft start.
@@ -6517,3 +6633,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.47 draft | Added CALC-070–073 semiconductor heatsink screening, PCB/passive thermal paths, magnetic electrothermal iteration and transient verification plan. Phase 2 preliminary study only; actual thermal design/verification pending. |
 | 0.5.48 draft | Added CALC-074–076 lossy DC equivalent model, nominal duty/voltage/power balance and static sensitivities; dynamic modeling and simulation pending. |
 | 0.5.49 draft | Added CALC-077–079 ESR-aware state averaging, linearized local-rail model, numerical state matrices/poles and DC cross-check. Dynamic filter and switching verification pending. |
+| 0.5.50 draft | Added CALC-080–082 four power-stage transfer functions/impedances, numerical coefficients and independent algebraic frequency-point cross-check; MATLAB and switching validation pending. |
