@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.47 draft"
+subtitle: "Engineering Design Report | v0.5.48 draft"
 lang: en
 format:
   typst:
@@ -6212,7 +6212,100 @@ Phase 2 preliminary analytical study complete through CALC-073; actual magnetic 
 
 # Modeling and control
 
-Pending. The averaged converter model, transfer functions, compensator and stability over the operating range will be developed here.
+## DC equivalent circuit including losses
+
+### CALC-074: Averaged conduction model
+
+The first control plant is an asynchronous buck in CCM, ideal source Vg, local rail Vlocal, 14 V target and resistive load R=1.568–3.920 Ω. Reuse the illustrative hot parameters rQ=10 mΩ, rD=20 mΩ, diode intercept VF=0.45 V, output winding rL=12 mΩ and input winding rf=11.397 mΩ. These are not selected component specifications. The output inductance is nominal 33 µH for consistent comparison, with candidate 33.235 µH; it does not enter the DC balance. Switch timing, commutation, AC copper/core loss, ESR ripple loss and auxiliary power are excluded from this conduction-only averaged model. The local rail is assumed nearly constant over a switching period; the ON-time correlation is omitted, not demonstrated negligible.
+
+During ON the high-side MOSFET conducts, and during OFF the diode conducts. The magnetizing inductance voltage (excluding winding resistance) is
+
+$$
+v_{L,on}=V_\mathrm{local}-v_o-i_L(r_Q+r_L),
+\quad v_{L,off}=-v_o-V_F-i_L(r_D+r_L).
+$$
+
+In periodic CCM steady state the mean magnetizing voltage is zero and the mean output capacitor current is zero. Averaging with the small-ripple approximation, I=Vo/R:
+
+$$
+0=DV_\mathrm{local}-(1-D)V_F-V_o-I[r_L+Dr_Q+(1-D)r_D].
+$$
+
+At DC the input filter capacitors and damping branch are open. Neglecting auxiliary and commutation currents, Is=DI and Vlocal=Vg-rf DI. Substitute the local rail and define
+
+$$
+r_e(D)=r_L+Dr_Q+(1-D)r_D+D^2r_f.
+$$
+
+Then the switch duty controlled equivalent source and output resistance are
+
+$$
+V_x(D)=DV_g-(1-D)V_F,\qquad
+\boxed{V_o=\frac{R}{R+r_e(D)}[DV_g-(1-D)V_F]}.
+$$
+
+The source resistance is reflected by D squared, not D, because current is mapped by D and the local voltage is then also multiplied by D. The ideal DC transformer representation has output voltage D times input and input current D times output. If rQ, rD, rL, rf and VF tend to zero, Vo tends to DVg. With D approaching zero this algebra can predict negative output; that is outside the positive-current CCM model and not physical behavior of an asynchronous buck. Ideal and nonideal volt-second balance requires D between 0 and 1 and positive current (no DCM or saturation).
+
+![DC averaged equivalent source, reflected input resistance, conduction drops and load.](Figures/dc-equivalent-loss-model.svg){width=95%}
+
+### CALC-075: Regulated duty and nominal corner comparison
+
+Set Vo=14 V and I=14/R. Solve the quadratic in D:
+
+$$
+I r_fD^2-[V_g+V_F-I(r_Q-r_D)]D +V_o+V_F+I(r_L+r_D)=0.
+$$
+
+Use the physical root between zero and one. Numerical bisection at four nominal corners yields:
+
+| Input and nominal load | Ideal duty | Lossy duty | Output at ideal duty (V) | Source DC current (A) | Local rail (V) |
+|---|---:|---:|---:|---:|---:|
+| 24 V/50 W | 58.333% | 59.540% | 13.7074 | 2.1264 | 23.9758 |
+| 24 V/125 W | 58.333% | 60.200% | 13.5528 | 5.3750 | 23.9387 |
+| 36 V/50 W | 38.889% | 39.936% | 13.6213 | 1.4263 | 35.9837 |
+| 36 V/125 W | 38.889% | 40.374% | 13.4687 | 3.6048 | 35.9589 |
+
+The uncorrected output is below the 13.58 V static threshold at 24 V/125 W and 36 V/125 W. The corrected duty range at these four nominal points is approximately 39.936–60.200%, not the final modulator duty limit. Full tolerance, startup, protection, PWM timing and actual switching models still require analysis.
+
+Conduction power balance within the DC approximation:
+
+$$
+P_\mathrm{cond}=I^2r_e(D)+(1-D)V_F I,\qquad P_\mathrm{in,cond}=V_g DI=V_oI+P_\mathrm{cond}.
+$$
+
+The numerical residual is below 5e-14 W at the four corners (arithmetic check, not an independent physical validation).
+
+| Operating point | Conduction loss (W) | Conduction-only efficiency (%) |
+|---|---:|---:|
+| 24 V/50 W | 1.0340 | 97.974 |
+| 24 V/125 W | 3.9995 | 96.900 |
+| 36 V/50 W | 1.3457 | 97.379 |
+| 36 V/125 W | 4.7730 | 96.322 |
+
+This is distinct from CALC-067–069 partial total-loss budgeting. It excludes ripple RMS increments, switching, capacitive, magnetic and auxiliary losses. Do not add this conduction loss to the previous conduction terms; recompute operating currents and all physical loss models in a later consistent iteration. The simplified source current is not the full converter input current, and the displayed efficiency does not demonstrate R08.
+
+### CALC-076: Static sensitivities for small-signal cross-check
+
+At fixed R and Vg, differentiate the DC solution with respect to D, including the duty-dependent resistance:
+
+$$
+\frac{\partial V_o}{\partial D}=\frac{R}{R+r_e}\left[V_g+V_F-I(r_Q-r_D+2Dr_f)\right].
+$$
+
+At fixed D and R the source-to-output static gain is
+
+$$
+\frac{\partial V_o}{\partial V_g}=\frac{DR}{R+r_e}.
+$$
+
+| Operating point | DC duty-to-output (V per unit duty) | DC line-to-output (V/V) |
+|---|---:|---:|
+| 24 V/50 W | 24.2511 | 0.59086 |
+| 24 V/125 W | 23.9567 | 0.59066 |
+| 36 V/50 W | 36.1780 | 0.39634 |
+| 36 V/125 W | 35.7767 | 0.39620 |
+
+The nominal high-line/full-load gain is 35.777 V per unit duty, so an infinitesimal 0.01 duty increment corresponds locally to approximately 0.358 V output change in steady state, at fixed load. This is not a dynamic transfer function or crossover estimate. In Phase 3.2 the input rail will first be treated as an independent input for the power-stage plant, then the input filter's dynamic impedance and coupling integrated in 3.6. The full coupled DC-gain limit must agree with the applicable static model under the same assumptions. No new LTspice/MATLAB run, PDF render, or actual part selection. Next: state-space averaging and perturbation around the operating point.
 
 # Analog control and protection
 
@@ -6312,3 +6405,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.45 draft | Added CALC-064–066 transport copper, isolated skin, proximity sensitivity and core-loss model screening. Preliminary loss register; no actual total magnetic loss, simulation or thermal verification. |
 | 0.5.46 draft | Added CALC-067–069 nominal loss register, conditional efficiency headroom, frequency sensitivity and thermal handoff. R08 unverified; no new simulation or hardware test. |
 | 0.5.47 draft | Added CALC-070–073 semiconductor heatsink screening, PCB/passive thermal paths, magnetic electrothermal iteration and transient verification plan. Phase 2 preliminary study only; actual thermal design/verification pending. |
+| 0.5.48 draft | Added CALC-074–076 lossy DC equivalent model, nominal duty/voltage/power balance and static sensitivities; dynamic modeling and simulation pending. |
