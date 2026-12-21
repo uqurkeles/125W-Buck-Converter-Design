@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.54 draft"
+subtitle: "Engineering Design Report | v0.5.55 draft"
 lang: en
 format:
   typst:
@@ -6800,7 +6800,67 @@ Reproducible MATLAB reference [CTRL-004](../MATLAB/CTRL-004_Closed_Loop_Transien
 
 # Analog control and protection
 
-Pending. This section will cover auxiliary supplies, reference, oscillator, PWM comparator, gate driver, sensing, protection and soft start.
+## Auxiliary power supplies and voltage reference
+
+### CALC-096: Architecture and current budget
+
+Use a provisional 12 V gate-driver rail and 5 V analog rail, with an independent precision 2.5 V reference. Derive the auxiliary supply from the protected upstream input before the main LC filter so it can start independently of the power stage. Its current must be included in source-current ripple, EMI, efficiency and inrush accounting. The precise protection, isolation, startup and wiring are pending. The reference is not a general-purpose power rail. No integrated switching converter or PWM controller is introduced; the LDOs are basic linear regulation functions.
+
+![Provisional auxiliary power distribution. Main input protection and sequencing remain open.](Figures/auxiliary-power-architecture.svg){width=95%}
+
+UCC27211A recommended VDD is 8–17 V; the 12 V candidate allows bootstrap diode drop and UVLO margin. Gate drive actual VGS, Qg, gate losses and transition speeds must be recalculated after MOSFET selection; the earlier nominal 10 V gate-drive loss model is not a finalized specification.
+
+$$
+I_{\rm gate}=Q_g f_s=40\,\mathrm{nC}\times210\,\mathrm{kHz}=8.4\,\mathrm{mA}.
+$$
+
+| Function | Provisional allocation |
+|---|---:|
+| Gate charging | 8.4 mA |
+| Driver unloaded internal consumption | 6 mA (screening from 500 kHz data, not an exact 210 kHz measurement) |
+| 5 V stage input, including reference, analog circuits and regulator overhead | 15 mA |
+| Additional consumption and reserve | 5.6 mA |
+| Total 12 V stage sizing | 35 mA |
+
+Reserve also covers feedback, enable and monitoring overhead in the first-order total-input-current budget; actual current must be measured. Use 35 mA for illustrative first-order thermal and efficiency screening. The gate pulses can be ampere-level despite low average current. LDOs are preferred provisionally for simplicity and noise; zener bias has inferior load regulation and a separate switching supply adds design and EMI complexity.
+
+### CALC-097: High-voltage 12 V regulator
+
+Candidate TPS7A1601DRBT (VSON), 3–60 V input, adjustable 1.2–18.5 V, minimum 2.2 µF effective output capacitor; current rating 100 mA subject to dissipation restrictions (datasheet section 6.5 note 1 also discusses operation above 24 V up to 50 mA subject to package dissipation). Typical VFB=1.193 V; select provisional 10 kΩ bottom and 90.9 kΩ top, 0.1% tolerance.
+
+$$
+V_{12}=V_{\rm FB}(1+R_t/R_b)=12.03737\,\mathrm{V},\qquad I_{\rm div}=119.3\,\mu\mathrm{A}.
+$$
+
+Feedback bias magnitude of 0.1 µA would cause up to about 9.1 mV extra error using 90.9 kΩ. Use the lower impedance intentionally rather than the MΩ low-quiescent-current example. Check overall accuracy, ratio and bias over operating conditions, not merely nominal voltage. Reference decoupling proposal: 1 µF effective input (100 V nominal rating candidate, DC bias and surge checked), 10 µF nominal output with at least 2.2 µF effective, plus 100 nF close to pins. Verify load response, stability and reverse current on shutdown; no actual capacitors chosen. Driver-local 100 nF and 4.7 µF candidate (effective capacitance verified later). A 40 nC pulse from 4.7 µF effective gives 8.51 mV capacitive step before ESR/ESL; this is not bootstrap capacitor sizing.
+
+At 35 mA and ideal 12 V rail: P=(Vin-12)I=0.420 W at 24 V and 0.840 W at 36 V; 1.120 W during 44 V/1 ms (1.12 mJ over the pulse if constant). At 50°C and datasheet reference RthetaJA=44.5 K/W (DRB), Tj=87.38°C; DGN=66.2 K/W gives 105.61°C. Provisional 100°C target for 25°C margin from 125°C operating maximum requires effective RthetaJA <=59.52 K/W at 36 V. Actual board thermal resistance and neighboring heat remain open. 44 V alone within input range does not establish R02: upstream overshoot, reverse voltage, source impedance and transient thermal response must be verified.
+
+EN recommended range is 0–40 V, so do not tie directly to 44 V input. An illustrative 330 kΩ / 33 kΩ divider gives 2.18–3.27 V in normal operation and 4.0 V at 44 V neglecting bias. It is an enable bias proposal, not a precise system UVLO; high-input EN behavior and turn-off/reverse sequencing require verification. A separate supervisor/interlock will gate the PWM. PG is open drain, pull up to 5 V or below; optional 10 nF DELAY gives about 6–12 ms from the 1–2 µA datasheet charge current and nominal 1.193 V threshold. PG alone does not prove analog reference readiness or correct driver bootstrap voltage.
+
+### CALC-098: 5 V analog rail and precision reference
+
+Candidate TLV76050DBZR from 12 V rail, 30 V recommended input maximum, 100 mA nominal output rating subject to thermal limits, minimum 0.1 µF input/output ceramic capacitors. Use provisional 1 µF plus 100 nF at input/output (local decoupling for each analog IC separately). At 15 mA approximate pass current, dissipation 0.105 W and datasheet reference RthetaJA 275.2 K/W gives 78.90°C at 50°C ambient; ground-current dissipation and board conditions still to be checked. A 100°C target implies about 26 mA pass-current maximum at 12 V with that reference thermal resistance, before overhead. If analog circuit current exceeds the 15 mA allocation, recompute both rails. No direct connection of TLV760 to 36–44 V input.
+
+Reference candidate REF3425 (2.5 V, 5 V input, initial accuracy ±0.05%, temperature coefficient 6 ppm/°C maximum box method, ±10 mA rated output, 95 µA maximum quiescent current). Start with 1 µF + 100 nF input, 4.7 µF output within 0.1–10 µF stable effective range, EN to 5 V if continuously enabled, Kelvin force/sense connections according to selected pinout. Reference output loading and ramp/reset current must be assessed; buffer reference as needed, do not use reference as analog power rail. Reference startup and overshoot require verification.
+
+For beta=2.5/14, the output setpoint is Vref(1+46k/10k). First-order ratio sensitivity for two independent ±0.1% resistors is (46/56)*0.2%=0.1643%. Using full datasheet temperature span 165°C gives conservative box-method excursion <=990 ppm (0.099%) from initial condition; with initial 0.05% this is 0.149% illustrative reference budget. Sum reference and divider terms gives about 0.3133% or 43.9 mV at 14 V; offset, bias, ground error, line/load regulation, aging and ripple/noise are excluded. A 1 mV equivalent reference/sense error maps to 5.6 mV output. Use 46 kΩ as ratio target, not an orderable part decision (45.3 kΩ + 698 Ω is an illustrative realization).
+
+### CALC-099: Efficiency, decoupling and sequencing handoff
+
+First-order auxiliary input draw at 35 mA is 0.840 W at 24 V and 1.260 W at 36 V. This includes regulator losses and delivered control power; avoid double counting existing gate-charging loss. CALC-067 used 0.080 W gate charging in each partial total; subtract that term before adding complete 35 mA input allocation. At 36 V/50 W, updated partial total 2.300-0.080+1.260=3.480 W, partial efficiency 93.49%, remaining allowance 2.076 W. At 36 V/125 W, 6.729-0.080+1.260=7.909 W, partial efficiency 94.05%, remaining allowance 5.980 W. Not a verified loss prediction, no change to R08. Gate charge and auxiliary consumption depend on real devices and temperature.
+
+Before PWM enable: verify protected input valid, 12 V and 5 V rails valid, reference settled, oscillator established, protection inactive and soft-start ready; driver inputs must remain low during invalid supply or reset. Bootstrap refresh sequence handled in driver design; independent input inrush limiter required. Provide short driver supply decoupling loops and quiet analog reference return, do not share high di/dt gate/power current path with sense return; coordinate PCB layout. Retain 12/5/2.5 V as provisional choices, not approved BOM. Auxiliary current upstream of main filter may bypass R07 ripple attenuation; confirm at source. No LTspice or actual hardware simulation, no PDF render. Next: error amplifier implementation, divider buffer, finite GBW and output swing, reference offset and compensation noise gain.
+
+Manufacturer references (checked for candidate specifications):
+- [UCC27211A product and datasheet](https://www.ti.com/product/UCC27211A), recommended operating conditions and supply currents.
+- [TPS7A16 datasheet](https://www.ti.com/lit/ds/symlink/tps7a16.pdf), SBVS171F, sections 6.3–6.5, 7.3 and 8.2.
+- [TLV760 datasheet](https://www.ti.com/lit/ds/symlink/tlv760.pdf), SNVSAV1A, sections 6.3–6.4 and 8.
+- [REF34xx datasheet](https://www.ti.com/lit/ds/symlink/ref34.pdf), SBAS804G, sections 6.5 and 9.2.
+
+
+Remaining analog blocks pending.
+
 
 # Schematic and PCB
 
@@ -6905,3 +6965,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.52 draft | Added CALC-086–089 discrete PWM/feedback gain, Type III design and sampled corner margins, exact RC mapping and rounded candidate, analytical loop Bode figure and CTRL-002 MATLAB script. No hardware selection, MATLAB execution or R10 verification. Corrected Section 3.4 display math delimiters. |
 | 0.5.53 draft | Added CALC-090–092 closed-loop input admittance, damped/undamped minor-loop screening, 5184 illustrative corners and filter-modified loop, CTRL-003 script. No MATLAB execution or hardware validation. |
 | 0.5.54 draft | Added CALC-093–095 full nonlinear averaged model, nominal poles, load and line transient screening, CTRL-004 reference and sampled transient figure. Repaired six standalone display-math delimiters from Section 3.6. Hardware verification remains pending. |
+| 0.5.55 draft | Added CALC-096–099 provisional auxiliary architecture, current/thermal and precision-reference budgets, sequencing and efficiency handoff. No approved BOM or hardware verification. |
