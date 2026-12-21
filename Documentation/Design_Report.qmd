@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.48 draft"
+subtitle: "Engineering Design Report | v0.5.49 draft"
 lang: en
 format:
   typst:
@@ -6307,6 +6307,116 @@ $$
 
 The nominal high-line/full-load gain is 35.777 V per unit duty, so an infinitesimal 0.01 duty increment corresponds locally to approximately 0.358 V output change in steady state, at fixed load. This is not a dynamic transfer function or crossover estimate. In Phase 3.2 the input rail will first be treated as an independent input for the power-stage plant, then the input filter's dynamic impedance and coupling integrated in 3.6. The full coupled DC-gain limit must agree with the applicable static model under the same assumptions. No new LTspice/MATLAB run, PDF render, or actual part selection. Next: state-space averaging and perturbation around the operating point.
 
+
+## State-space averaging and small-signal modeling
+
+### CALC-077: Output ESR and switched state equations
+
+Use a two-state CCM power-stage model with local input rail vg treated as independent for now, output inductance 33 µH, illustrative effective capacitance 68 µF from SIM-001, and illustrative output ESR 23.21 mΩ (the preliminary allocation limit, not a measured or final value). Output ESL and switching ripple are excluded from the low-frequency plant. Include current-sink perturbation j drawn from the output node in addition to nominal resistor R; j=0 at the operating point. This is a local small disturbance input, not a replacement of the resistive load specification. Let i be output inductor current and vc ideal capacitor voltage. The output terminal is vo=vc+rc ic. KCL gives ic=i-vo/R-j, hence
+
+$$
+k=\frac{R}{R+r_c},\quad b=\frac{Rr_c}{R+r_c},\quad
+v_o=k v_c+b(i-j).
+$$
+
+$$
+C\dot v_c=k(i-j)-\frac{v_c}{R+r_c}.
+$$
+
+The output capacitor's ESR makes vo an algebraic combination of both states; ESL is not modeled. During ON and OFF respectively,
+
+$$
+\begin{aligned}
+L\dot i_\mathrm{on}&=v_g-v_o-(r_L+r_Q)i,\\
+L\dot i_\mathrm{off}&=-V_F-v_o-(r_L+r_D)i.
+\end{aligned}
+$$
+
+For both states the capacitor equation is identical. The averaged state is defined over a switching period and assumes CCM, small ripple relative to operating point, constant parasitics at the reference temperature and perturbation dynamics slow relative to switching. Average each switched vector field using duty d and (1-d), with the same averaged state:
+
+$$
+L\dot i=d v_g-(1-d)V_F-k v_c-[r_L+dr_Q+(1-d)r_D+b]i+bj.
+$$
+
+$$
+C\dot v_c=k i-\frac{v_c}{R+r_c}-kj.
+$$
+
+Average local buck input current is ig=di, excluding auxiliary, commutation and capacitive currents. The model is bilinear in d times vg and d times i, even with constant component parameters. Input filter dynamics are deferred to Section 3.6; no D-squared source resistance is inserted in this local-rail plant. At DC, ic=0 and j=0 give Vc=Vo=RI, and the previous steady-state equation is recovered by connecting Vlocal=Vsource-rf DI.
+
+![Two-state averaged power-stage structure with duty, line and current-disturbance inputs.](Figures/small-signal-state-space.svg){width=95%}
+
+### CALC-078: Perturbation and linearization
+
+Write each averaged variable as its DC equilibrium plus small perturbation: i=I+ihat, vc=Vc+vchat, d=D+dhat, vg=Vg+vghat, j=jhat. For example d vg=DVg+D vghat+Vg dhat+dhat vghat. Retain first-order terms, discard products of perturbations, subtract the equilibrium. Define rb=rL+D rQ+(1-D)rD and E=Vg+VF-I(rQ-rD), with Vg here the local DC rail.
+
+$$
+L\dot{\hat i}=-(r_b+b)\hat i-k\hat v_c+E\hat d+D\hat v_g+b\hat j,
+$$
+
+$$
+C\dot{\hat v}_c=k\hat i-\frac{\hat v_c}{R+r_c}-k\hat j.
+$$
+
+With xhat=[ihat,vchat]^T and uhat=[dhat,vghat,jhat]^T use (call output matrices H and J to avoid confusion with capacitance and duty):
+
+$$
+\dot{\hat x}=A\hat x+B\hat u,\quad
+\hat v_o=H\hat x+J\hat u
+$$
+
+$$
+A=\begin{bmatrix}
+-(r_b+b)/L&-k/L\\ k/C&-1/[C(R+r_c)]
+\end{bmatrix},\quad
+B=\begin{bmatrix}
+E/L&D/L&b/L\\ 0&0&-k/C
+\end{bmatrix},
+$$
+
+$$
+H=\begin{bmatrix}b&k\end{bmatrix},
+\quad J=\begin{bmatrix}0&0&-b\end{bmatrix}.
+$$
+
+The local input current perturbation is ig_hat=D ihat+I dhat. This feedthrough is important for input-impedance and filter interaction calculation. The current-source disturbance input has negative output-voltage feedthrough due to ESR; voltage disturbance and duty have no algebraic feedthrough. The model preserves the state continuity of inductor current and ideal capacitor voltage under ordinary finite changes.
+
+### CALC-079: Numerical high-line/full-load model and DC consistency
+
+Use the CALC-075 36 V source, 125 W corner: local DC rail 35.958916 V, output 14 V, I=8.928571 A, R=1.568 Ω, D=0.40373809. Reference L=33 µH, C=68 µF, rc=23.21 mΩ, rL=12 mΩ, rQ=10 mΩ, rD=20 mΩ, VF=0.45 V. Calculated k=0.98541362, b=0.02287145 Ω, rb=0.02796262 Ω, E=36.49820176 V.
+
+$$
+A=\begin{bmatrix}-1540.4263&-29861.0187\\14491.3767&-9241.9494\end{bmatrix}
+$$
+
+$$
+B=\begin{bmatrix}1.1060061\,10^6&12234.4876&693.0742\\0&0&-14491.3767\end{bmatrix}
+$$
+
+$$
+H=[0.02287145\quad0.98541362],\quad
+J=[0\quad0\quad-0.02287145].
+$$
+
+The columns of B have different physical input units, and the state components have different units. Eigenvalues of A at this corner are -5391.19 ± j20442.58 rad/s. Natural frequency 3364.78 Hz and damping ratio 0.2550 follow from det(A) and trace(A); these are open-loop local plant poles, not closed-loop stability or a chosen bandwidth. The nominal ESR zero reference 1/(2π rc C)=100.84 kHz is near half switching frequency, beyond the range of reliable low-frequency averaging and not a verified measured zero. Actual ESR lower than this allocation can move it higher and reduce damping; sweep component variation in later analyses.
+
+Static matrix gain is H(-A)^(-1)B+J. For the stiff local rail, duty-to-output=35.85872 V per unit duty, local line-to-output=0.396664 V/V, current-sink-to-output=-0.0274727 V/A. The latter is negative for positive additional load current. Output impedance convention is positive -delta vo/delta j. The local-rail gain differs slightly from CALC-076 because the earlier model included source/filter DCR. At DC reconnect rf=11.397 mΩ: vg_hat=vsource_hat-rf(D ihat+I dhat). Using ihat=vo_hat/R at zero current-sink perturbation gives
+
+$$
+G_{d,\mathrm{source}}(0)=
+\frac{G_{d,\mathrm{local}}(0)-r_f I G_{g,\mathrm{local}}(0)}
+{1+r_f(D/R)G_{g,\mathrm{local}}(0)}
+=35.77671,
+$$
+
+$$
+G_{g,\mathrm{source}}(0)=
+\frac{G_{g,\mathrm{local}}(0)}{1+r_f(D/R)G_{g,\mathrm{local}}(0)}
+=0.396203.
+$$
+
+Both match CALC-076 numerically; this is an algebraic model check, not switching simulation validation. Dynamic input-filter coupling cannot be represented by the DCR alone. Next: derive control-to-output, line-to-output, output and input impedances from the state-space matrices. No new LTspice/MATLAB execution, PDF render, actual part selection, or closed-loop stability result.
+
 # Analog control and protection
 
 Pending. This section will cover auxiliary supplies, reference, oscillator, PWM comparator, gate driver, sensing, protection and soft start.
@@ -6406,3 +6516,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.46 draft | Added CALC-067–069 nominal loss register, conditional efficiency headroom, frequency sensitivity and thermal handoff. R08 unverified; no new simulation or hardware test. |
 | 0.5.47 draft | Added CALC-070–073 semiconductor heatsink screening, PCB/passive thermal paths, magnetic electrothermal iteration and transient verification plan. Phase 2 preliminary study only; actual thermal design/verification pending. |
 | 0.5.48 draft | Added CALC-074–076 lossy DC equivalent model, nominal duty/voltage/power balance and static sensitivities; dynamic modeling and simulation pending. |
+| 0.5.49 draft | Added CALC-077–079 ESR-aware state averaging, linearized local-rail model, numerical state matrices/poles and DC cross-check. Dynamic filter and switching verification pending. |
