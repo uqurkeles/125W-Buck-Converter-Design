@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.57 draft"
+subtitle: "Engineering Design Report | v0.5.58 draft"
 lang: en
 format:
   typst:
@@ -6972,6 +6972,52 @@ Across the four nominal plants and both sampled Gm endpoints, one gain crossing 
 Oscillator provisional 5 V rail allocation 3 mA including 1.3 mA typical dual op-amp quiescent, 0.520 mA charge current, 0.143 mA divider, 0.1 mA reference-divider load, 0.08 mA typical comparator pair and logic/gate/other reserve. Actual 5 V and reference source/sink currents depend on operation; do not treat these as maximum guaranteed. Combined with prior 2 mA error-amplifier allocation, 5 mA of 15 mA analog budget provisionally reserved. Local 100 nF bypass for each IC, short quiet timing-capacitor return, keep reset pulse and logic return away from precision reference and error input, inspect ground coupling. Manufacturer sources: [OPA2325 family](https://www.ti.com/product/OPA325), [TLV3202](https://www.ti.com/product/TLV3202), [SN74LVC2G02](https://www.ti.com/product/SN74LVC2G02), [BSS84](https://www.nexperia.com/product/BSS84), [2N7002KQB](https://www.nexperia.com/product/2N7002KQB). Python piecewise analytical calculations and frequency evaluation performed, not LTspice or actual macro-model transient simulation. Next PWM comparator and qualified pulse logic; PDF render pending.
 
 
+
+## PWM comparator and qualified pulse logic
+
+### CALC-106: Comparator timing and pulse qualification
+
+Use a second TLV3202 candidate at 5 V: channel A compares Vc (noninverting) and VRAMP (inverting), giving RAW_OK high before crossing; channel B compares reference-derived VLIM (noninverting) and VRAMP (inverting), giving DUTY_OK high before the limiting crossing. Manufacturer product data: 2.7–5.5 V, rail-to-rail input, push-pull output, 40 ns typical propagation delay, 40 µA/channel typical quiescent current, 1 mV typical offset. These typical specifications are not bounds for a slowly moving ramp, temperature or low overdrive.
+
+The CALC-104 nominal ramp has slope S=0.520216 V/µs, Ts=4.975123 µs and VL=51.446 mV. Define t_start as time from start of rising ramp to qualified HI rising edge, and t_stop as time from analog crossing to HI falling edge. For a constant Vc and an eligible pulse without duty or protection clipping,
+
+$$
+D_{\rm HI}=\frac{(V_c-V_L)/S+t_{\rm stop}-t_{\rm start}}{T_s}.
+$$
+
+A single 40 ns edge shift equals 0.804 percentage points of duty, and 5 mV ramp/comparator input error gives 9.61 ns timing error or 0.193 percentage points. Constant delay difference shifts the duty intercept without changing local modulation slope; time/overdrive-dependent delays, changing Vc and pulse clipping require switching validation. Use 90 ns start and 50 ns stop nominal as illustrative path timing; 60–120 ns start and 30–100 ns stop as provisional screening ranges, NOT verified specifications. Driver and MOSFET timing are excluded from these HI values. At nominal timing, the required Vc for duty 0.399/0.602 is 1.1049/1.6303 V; for previous stress duty 0.1547/0.8391 it is 0.4726/2.2440 V.
+
+Use positive-edge D flip-flop SN74LVC1G74 (5 V compatible) as a pulse memory. D is cycle eligibility, PRE inactive high, asynchronous active-low CLR is the AND of RAW_OK, DUTY_OK, RAMP_READY, FAULT_OK and valid enable. Q passes through independent safety-enable gating before HI. A single delayed START edge after oscillator RESET release allows a pulse only after clear release and data setup. Clear must dominate during reset, fault and threshold crossing; when it releases, Q remains zero until the next START edge. Faults must be latched/qualified to satisfy minimum clear pulse width and prevent a narrow direct-output gate glitch followed by re-enable; release at a safe cycle boundary. No direct raw-comparator-to-driver connection. Implement and check recovery/removal, setup/hold, logic levels, clock width, glitches, power-up/down and loss of clock. A delayed Schmitt-buffer path (SN74LVC1G17 candidate, suitable RC and fast reset discharge) is an architecture proposal, not a validated 60–120 ns circuit. An RC cannot by itself guarantee timing over all thresholds. HI defaults low via a driver-side pulldown, LI held low for asynchronous buck. Future independent fault/interlock circuitry must keep HI low during invalid supplies and reference. Driver-specific voltage and timing review in Section 4.5.
+
+![Qualified trailing-edge PWM architecture and timing concept.](Figures/pwm-qualified-pulse.svg){width=95%}
+
+### CALC-107: Reference-derived maximum duty
+
+Natural reset blanking allows about 95.61% duty nominal; it does not enforce 90%. Use a second comparator to terminate the pulse at a fixed fraction of the same precision reference rather than hard-clamping the error-amplifier output. The comparator threshold is a provisional choice; actual gate duty requires driver timing too.
+
+$$
+V_{\rm LIM}=V_{\rm ref}\frac{R_b}{R_t+R_b}.
+$$
+
+Choose Rb=10 kΩ and Rt=750 Ω, both ±0.1% illustrative, giving 2.325581 V nominal. At nominal start/stop timing above, HI duty limit=0.870636, on-time=4.33152 µs and off-time=0.64360 µs. The reference divider draws 232.56 µA. Compare against CALC-104 oscillator corner set (16384 independent endpoint combinations). Add independent ±0.1% for two limit divider resistors, ±5 mV equivalent limit-comparator error, and start/stop delay endpoints 60/120 and 30/100 ns (32 cases per oscillator point, 524288 combined evaluations). For each evaluate the piecewise oscillator equations for S, VL and Ts, then apply the equation in CALC-106 with Vc replaced by VLIM plus comparator error. The sample results are:
+
+| Rt (Rb=10 kΩ) | Minimum limiting HI duty | Maximum limiting HI duty | Minimum off-time |
+|---:|---:|---:|---:|
+| 820 Ω | 83.241% | 89.273% | 518.5 ns |
+| 750 Ω | 83.806% | 89.864% | 490.1 ns |
+| 715 Ω | 84.091% | 90.162% | 475.8 ns |
+
+Retain 750 Ω as the preferred screening candidate, not an approved final value. 715 Ω exceeds the assumed 90% cap at sampled endpoints; 820 Ω clips more available duty. The 750 Ω lower limiting duty (83.806%) is slightly below the previous CALC-094 83.91% stress demand; therefore previous transient results cannot be carried forward unchanged. Repeat nonlinear and switched load transients with realized limit. The minimum off-time is only an HI timing screen; bootstrap replenishment also depends on switch-node low duration, source impedance, diode, capacitor, current and DCM behavior. Gate-driver timing asymmetry and guaranteed comparator timing are not included; no guarantee of 90% gate duty. Reassess if actual timing does not support the assumed intervals.
+
+### CALC-108: Small pulse handling, protection priority and current allocation
+
+At low Vc, comparator crossing approaches the beginning of the ramp; pulse width can become too small for consistent gate charge transfer. Do not force a minimum ON pulse when zero energy is requested. Propose pulse eligibility sampled at START: Vc above 0.25 V, generated by 90 kΩ/10 kΩ divider from 2.5 V, separate comparator TLV3201 candidate. Example nominal pulse at this threshold with constant Vc and nominal timing is 341.68 ns. For the CALC-104 endpoint set, the eligibility divider ±0.1%, worst combined -10 mV from eligibility and PWM threshold errors and timing endpoints, the shortest calculated constant-command eligible pulse is 232.33 ns. This is not a guaranteed minimum actual gate pulse: Vc may change during pulse and asynchronous current limit or fault must terminate immediately regardless of pulse width. Eligibility near threshold requires setup/hold and hysteresis/qualification validation; skipping pulses at low demand is acceptable as a proposed startup/light-load mechanism, not a verified DCM regulation design. A separate startup pulse policy and anti-windup remain pending.
+
+Normal stop, max duty, cycle-by-cycle current trip, global fault, oscillator reset and invalid enable all request OFF. The fault path must not be masked by minimum-pulse logic. Cycle current trip clears per cycle; global protection latches until a defined safe restart. No implemented current limit, UVLO, OVP, anti-windup or soft start yet. The earlier phase-3.5 kHz-scale control model's hypothetical 2.5 µs effective delay is not replaced by comparator delay; PWM edge modulation and sampled behavior need separate switching/loop validation.
+
+Additional 5 V current allocation: 2 mA provisional, including TLV3202 + TLV3201 typical total 0.12 mA, reference dividers approximately 0.258 mA and logic dynamic/quiescent and reserve. Total allocated 7 mA of 15 mA analog rail; 8 mA remaining for sensing, protection and other circuitry. Reference loading and actual logic dynamic current must be rechecked. Manufacturer references: [TLV3202](https://www.ti.com/product/TLV3202), [SN74LVC1G74](https://www.ti.com/product/SN74LVC1G74), [SN74LVC1G17](https://www.ti.com/product/SN74LVC1G17). Python endpoint calculation performed; no LTspice, macro-model, timing logic simulation, hardware or PDF render. Next Section 4.5 gate driver and bootstrap.
+
+
 Remaining analog blocks pending.
 
 
@@ -7081,3 +7127,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.55 draft | Added CALC-096–099 provisional auxiliary architecture, current/thermal and precision-reference budgets, sequencing and efficiency handoff. No approved BOM or hardware verification. |
 | 0.5.56 draft | Added CALC-100–102 buffered Type III implementation, finite gain and 4608-case RC/plant frequency screen, OPA2325 provisional candidate and error/drive budget. No op-amp macro-model or hardware validation. |
 | 0.5.57 draft | Added CALC-103–105 reference-derived constant-current ramp oscillator, reset/timing tolerance screening and updated PWM gain. No actual oscillator simulation, part approval or hardware verification. |
+| 0.5.58 draft | Added CALC-106–108 PWM timing, cycle-qualified pulse logic, 524288 sampled duty-limit combinations and pulse-eligibility screening; actual timing, bootstrap and transient revalidation pending. |
