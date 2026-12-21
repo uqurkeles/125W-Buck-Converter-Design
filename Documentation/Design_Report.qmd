@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.50 draft"
+subtitle: "Engineering Design Report | v0.5.51 draft"
 lang: en
 format:
   typst:
@@ -6533,6 +6533,62 @@ Evaluate complex transfer functions at 0, 100, 1000, 3364.777, 10000 and 20000 H
 
 No MATLAB/LTspice execution, PDF render, actual components or closed-loop validation. Next Section 3.4: frequency response, operating-corner and provisional L/C/ESR sensitivity, MATLAB implementation and verification.
 
+
+## Frequency response and MATLAB analysis
+
+The local power stage from CALC-080–082 is evaluated before designing the compensator. The input filter dynamics remain excluded; Section 3.6 will include their interaction. The reference plant uses 33 µH, 68 µF and 23.21 mΩ output-capacitor ESR (allocation limit), not a selected capacitor. Switching frequency is 200 kHz.
+
+### CALC-083: Frequency response and resonance
+
+For the polynomial coefficients a2, a1 and a0 in CALC-080, the standard form is
+
+$
+G_{vd}(s)=G_0\frac{1+s/\omega_z}{1+2\zeta s/\omega_0+(s/\omega_0)^2},\quad
+G_0=\frac{ER}{a_0},\quad
+\omega_0=\sqrt{\frac{a_0}{a_2}},\quad
+\zeta=\frac{a_1}{2\sqrt{a_0a_2}},\quad
+\omega_z=\frac{1}{r_CC}.
+$
+
+At 36 V / 125 W, G0=35.859 V/duty, f0=3364.78 Hz, damping ratio=0.2550, Q=1.961 and ESR zero=100.84 kHz. Substitute s=jω to compute 20 log10(|G|) and phase. The LC poles give an approximately −40 dB/decade roll-off above resonance; ESR zero eventually adds +20 dB/decade and phase lead in the mathematical model. The averaged model is most reliable well below switching frequency; above 20 kHz (fs/10) is an illustrative screening region, not a strict validity boundary. Actual PWM delay, ESL and parasitics require further verification.
+
+| Frequency | Gvd magnitude (dB) | Phase (deg) | Loaded Zo (Ω) | Fixed-duty Zin (Ω) |
+|---:|---:|---:|---:|---:|
+| 100 Hz | 31.10 | -0.81 | 0.0342 | 9.761 |
+| 1 kHz | 31.78 | -8.87 | 0.2224 | 7.483 |
+| 3.365 kHz | 36.94 | -88.10 | 1.3458 | 2.000 |
+| 5 kHz | 28.02 | -145.06 | 0.7153 | 3.941 |
+| 10 kHz | 13.10 | -163.38 | 0.2566 | 11.367 |
+| 20 kHz | 0.51 | -163.74 | 0.1205 | 24.750 |
+
+The nominal loaded output impedance rises near LC resonance, while open-loop input impedance falls. The latter is not the regulated input impedance needed in the filter stability study.
+
+### CALC-084: Operating-corner and component sensitivity
+
+| Input / output | DC gain (dB) | Resonant peak (dB) | Peak frequency (Hz) | Damping ratio |
+|---|---:|---:|---:|---:|
+| 24 V / 50 W | 27.71 | 39.93 | 3310 | 0.1235 |
+| 24 V / 125 W | 27.63 | 33.82 | 3139 | 0.2537 |
+| 36 V / 50 W | 31.18 | 43.30 | 3309 | 0.1249 |
+| 36 V / 125 W | 31.09 | 37.24 | 3139 | 0.2550 |
+
+![Analytically evaluated Bode responses at the four nominal line/load corners. Shaded region above fs/10 is illustrative.](Figures/plant-bode-corners.svg){width=100%}
+
+Higher input voltage increases duty-to-output gain. At light load the larger load resistance gives weaker LC damping; 36 V / 50 W is a critical candidate for loop design. The resonant peak frequency differs from the natural frequency.
+
+$
+\frac{\delta f_0}{f_0}\approx-\frac{1}{2}\frac{\delta L}{L}-\frac{1}{2}\frac{\delta C}{C}.
+$
+
+At 36 V / 125 W, illustrative 26.4–39.6 µH and 54.4–81.6 µF sweeps move the natural frequency from 2.804 to 4.206 kHz. These are screening limits, not guaranteed selected-component tolerances. At nominal L and C, reducing ESR from 23.21 mΩ to 5 mΩ reduces damping from 0.255 to 0.243 and moves the ESR zero from 100.84 to 468.10 kHz. Zero ESR gives damping 0.240; the ESR zero disappears.
+
+### CALC-085: Control design handoff and MATLAB implementation
+
+At 5 kHz the nominal plant phase is -145.06 degrees; at 10 kHz it is -163.38 degrees. For a hypothetical 60 degree phase-margin target with ideal positive PWM and feedback gains and no extra delay, the compensator phase at the candidate crossover must be approximately +25.06 or +43.38 degrees, respectively. An illustrative 2.5 µs effective delay adds 4.5 or 9 degrees of lag at these frequencies. Delay is not yet measured. A Type III voltage-mode compensator is a promising candidate, not a final selection. The plant's unity magnitude frequency is not a loop crossover; actual loop gain includes PWM, feedback and compensator.
+
+Reproducible script: [CTRL-001_Plant_Frequency_Response.m](../MATLAB/CTRL-001_Plant_Frequency_Response.m). The script creates all four transfer functions, four-corner Bode overlays, pole maps, an illustrative small duty step, an L/C/ESR sweep and a state-space complex frequency-point cross-check. Numerical tables here were independently evaluated with Python, not by executing MATLAB. MATLAB execution, switching-model comparison, PDF render, actual parts, loop crossover and R10 verification remain pending. No controller hardware has been selected.
+
+
 # Analog control and protection
 
 Pending. This section will cover auxiliary supplies, reference, oscillator, PWM comparator, gate driver, sensing, protection and soft start.
@@ -6634,3 +6690,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.48 draft | Added CALC-074–076 lossy DC equivalent model, nominal duty/voltage/power balance and static sensitivities; dynamic modeling and simulation pending. |
 | 0.5.49 draft | Added CALC-077–079 ESR-aware state averaging, linearized local-rail model, numerical state matrices/poles and DC cross-check. Dynamic filter and switching verification pending. |
 | 0.5.50 draft | Added CALC-080–082 four power-stage transfer functions/impedances, numerical coefficients and independent algebraic frequency-point cross-check; MATLAB and switching validation pending. |
+| 0.5.51 draft | Added CALC-083–085 local plant frequency response, operating-corner and illustrative L/C/ESR sensitivity, analytical Bode figure and CTRL-001 MATLAB script; MATLAB execution and compensation remain pending. |
