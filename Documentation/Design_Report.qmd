@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.60 draft"
+subtitle: "Engineering Design Report | v0.5.61 draft"
 lang: en
 format:
   typst:
@@ -7156,6 +7156,66 @@ Voltage feedback: beta=10/56=0.178571; Vout=13.58/14/14.42 V maps to 2.425/2.5/2
 Sources: [Vishay WSK2512 datasheet](https://www.vishay.com/docs/30108/wsk2512.pdf), pp.1–3; [TI INA293 SBOS470B](https://www.ti.com/lit/ds/symlink/ina293.pdf), sections 5, 6 and 8; [TLV3201](https://www.ti.com/product/TLV3201). Calculations are analytical, no device macromodel, MATLAB/LTspice, physical test, or PDF render. No final shunt, trip setting or BOM approval. Next 4.7 protection circuits.
 
 
+
+## Protection circuit design
+
+### CALC-117: OCP threshold, latency and magnetic coordination
+
+Retain CALC-115 5 mΩ/INA293A1/TLV3201/1.2 V threshold (13 kΩ/12 kΩ reference divider) as a conditional 12 A candidate, not a validated setting. Normal conservative peak 10.058 A, nominal load-step maximum mean 9.796 A (ripple additional), exploratory line-step maximum mean 12.716 A. Static sampled threshold interval 11.766–12.239 A excludes dynamic measurement errors. A usable threshold requires maximum allowed normal/transient current below minimum actual trip, and maximum actual turn-off current below verified magnetic and semiconductor stress limits. At local 44 V, shorted output and constant L=26.4 µH, current slope 1.667 A/µs; maximum static threshold plus 200/350/500/750/1000 ns equivalent latency gives 12.572/12.822/13.072/13.489/13.906 A. These are sensitivity cases, not guaranteed latencies or peak bounds. Shunt sense inductance, amplifier dynamics, noise, source overshoot, driver and saturation are not bounded.
+
+ETD39 N87 candidate N=17, A_min=123 mm², L=33.235 µH. Linear B=LI/(N A_min). At 10.058/11.766/12.822/13.489 A, B=159.9/187.0/203.8/214.4 mT nominal and 191.8/224.4/244.6/257.3 mT at hypothetical +20% L. The previous 200 mT screening target is not a measured saturation limit. If it were a strict limit at +20% L, allowed current would be only 10.49 A before latency, incompatible with robust protection. Require nonlinear differential L vs I and temperature verification (provisional target at least 26.4 µH through 13.5 A for the 750 ns illustrative case), actual semiconductor pulsed SOA and current limits; redesign if necessary. Do not combine low-L slope and high-L flux assumptions as a single physical corner; they are separate sensitivity screens. No 12 A final approval. Re-run load transients with current limit, shunt, realized duty cap and real timing.
+
+### CALC-118: Persistent overload / short-circuit shutdown
+
+Cycle trip asynchronously clears PWM memory, prevents further turn-on in same cycle, and inhibits next pulse if current remains above limit. In short circuit, OFF-state current decay is slow: with Vout=0, constant VF=.45 V, r_off=.012+.005+.020=.037 Ω, and positive current, L di/dt=-(VF+r_off i). Time from I0 to zero:
+
+$$
+t_0=\frac{L}{r_{\rm off}}\ln(1+r_{\rm off}I_0/V_F).
+$$
+
+At 13.489 A, L=26.4/39.6 µH gives 532/799 µs; actual diode drop, nonlinear inductance, resistance and fault wiring change decay. At 12 A diode instantaneous conduction loss estimate .45*12+.02*12²=8.28 W, shunt .72 W, winding 1.728 W; not safe indefinite operation. At 39.6 µH and 13.489 A stored energy 3.60 mJ; gate OFF does not eliminate this energy.
+
+Use two layers: immediate cycle trip plus persistent-fault latch. Proposed event memory records any OCP trip or start blocked by current in a cycle; at end of cycle sample flag, count consecutive affected cycles, clear counter on a clean cycle, then clear flag after sampling. Candidate SN74HC163 synchronous-clear counter; assert global latched SCP at count 8 (38.1–42.1 µs from eight periods at 210–190 kHz, plus phase/logic delay). Counter must be initialized with a clock while PWM inhibited; timing, asynchronous event capture and metastability, clear ordering and latched faults must be verified. Persistent intermittent trips need independent protection: after startup completed, Vout below 10 V for nominal 1 ms (illustrative undervoltage/overload timer) requests global latch, not masked by normal cycle logic. Sense divider maps 10 V to 1.786 V; independent monitor and timer not implemented. Startup masks only this delayed undervoltage monitor, never OCP/OVP/OTP. A separate persistent-startup timeout to be designed in 4.8. No assumption 8 consecutive trips alone detects every short. Manual reset or power cycle preferred initially rather than indefinite automatic hiccup: retain fault until valid rails, cleared fault, current decay, qualified clock and soft-start restart. Actual timer, event latch and reset logic pending. A gate disable cannot interrupt current through a drain-source-short MOSFET or a shorted diode bypassing the output inductor; upstream fuse/current limiting and if necessary independent disconnect required.
+
+### CALC-119: Independent output overvoltage protection
+
+R05 allows load-step Vout up to 16.8 V; OVP nominal 17.6 V candidate using separate 60.4 kΩ / 10 kΩ divider and precision 2.5 V threshold, TLV3201 comparator. Set OVP to latch immediately, no blanking; distinguish output monitor from regulation sense divider. Use ±0.1% independent resistors, ±0.149% reference budget and ±10 mV aggregate comparator/input threshold allowance (illustrative, includes margin for nonideal effects). Endpoint trip 17.473–17.727 V, above R05 upper bound for this static screen; noise/real timing and actual allowable load stress not yet verified. Output may continue rising after MOSFET OFF due to energy in Lout. Ideal no-load, no-loss capacitor energy screening:
+
+$$
+V_{\rm final}=\sqrt{V_{\rm trip}^2+(L/C)I_L^2}.
+$$
+
+Using 17.727 V, 39.6 µH, 54.4 µF and 13.489 A gives 21.14 V approximately (linear L, capacitor internal voltage taken as trip voltage). Not a guaranteed terminal peak: ESR/ESL, extra injected energy during propagation delay, actual load and nonlinear magnetics matter. Evaluate 35 V output capacitor rating candidate rather than assuming 25 V sufficient; actual voltage derating, surge, bias and downstream load absolute limits pending. If load must never exceed 16.8 V even for faults, this OVP threshold and gate-only approach cannot meet that requirement; an independent disconnect or clamp architecture is needed. No such requirement inferred from R05. MOSFET short can apply input via inductor even with gate low; system-level fault isolation remains open.
+
+### CALC-120: Input UVLO and OVLO with hysteresis
+
+Normal input R01 24–36 V; R02 is survival of 44 V/1 ms, not required regulation. Use upstream protected input monitor separate from feedback, two comparators of TLV3202, 5 V push-pull, independent positive feedback. Generate 1.25 V from 2.5 V with equal precision 10 kΩ divider (buffer if loading requires). Each noninverting node connects Vin through Rt, ground through Rb, comparator output through Rh; inverting node at 1.25 V. KCL at trip:
+
+$$
+V_{\rm in,trip}=V_T(1+R_t/R_b+R_t/R_h)-(R_t/R_h)V_{\rm cmp,out}.
+$$
+
+For nominal output 0/5 V, select UVLO Rt=171 kΩ, Rb=10 kΩ, Rh=562 kΩ -> rising enable 23.005 V, falling disable 21.484 V; OVLO Rt=306 kΩ, Rb=10 kΩ, Rh=768 kΩ -> rising disable 39.998 V, falling release 38.006 V. Comparator output high indicates above threshold; invert OVLO indication for global enable. Ratio values are targets, not final order codes. Separate networks avoid high input pin voltage; verify upper fault voltage, resistor working voltage, powered-off clamp current and common-mode limits. No unprotected direct Vin to logic pin.
+
+Python endpoint enumeration per network with each resistor ±0.1%, 1.25 V threshold ±0.249% (reference+divider), ±10 mV aggregate comparator error, output low 0–.225 V and high 4.73–5.1 V (illustrative ranges, not guaranteed at all loads):
+| Function | Rising (V) | Falling (V) |
+|---|---:|---:|
+| UVLO | 22.653–23.291 | 21.170–21.851 |
+| OVLO | 39.412–40.496 | 37.471–38.610 |
+
+All sampled thresholds leave normal operating range enabled after startup. UVLO/OVLO release allows a new qualified soft start, never asynchronous mid-cycle enable. At 44 V source OVLO disables PWM but input filter, MOSFET, freewheel diode, auxiliary LDO and input capacitors still see voltage stress. Monitor local rail overshoot and source slew; do not claim R02 from OVLO. Upstream fuse/TVS or surge limiting candidate to be designed with actual source impedance, waveform, energy, DC interruption rating, I²t, component abs max and tolerance. 125 W/(.9*24 V)=5.787 A normal source-current reference, before inrush characterization; no fuse/TVS rating or part selected. Startup source-current risk from SIM-003 remains.
+
+### CALC-121: Temperature protection and interlock
+
+Use local analog TMP235 sensors (2.3–5.5 V supply, nominal 500 mV at 0°C, 10 mV/°C, max current 12 µA family specification, -40 to 150°C range). Candidate at diode thermal region and output winding/core thermal region; placement/calibration matters, sensor does not measure junction directly. Consider NTC divider (lower cost but nonlinear and tolerance), digital temperature sensor (needs communication/logic), TMP235 analog preferred for direct comparator. For each comparator (second TLV3202), sensor output through 10 kΩ to positive node, positive feedback 332 kΩ, V_T=2.5*10/(8.45+10)=1.3550 V at negative node. Nominal output 0/5 V gives rising sensor threshold 1.3958 V (~89.6°C) and falling 1.2452 V (~74.5°C), with sensor accuracy, reference, comparator, resistor and thermal lag still pending. These are local temperature thresholds, not verified Tj or winding temperatures. Actual permissible local threshold depends on thermal gradients and component rating. OTP global latch; clear only on deliberate reset after cooldown. Evaluate sensor disconnect/short diagnostics and high temperature fail-safe. TLV1704 open-collector quad is lower-speed alternative for slow monitors (0.56 µs typical, 55 µA/channel typical), not a replacement for fast OCP without latency review. TLV320x push-pull output chosen for explicit positive-feedback calculation, must not wire outputs together. All trip signals combine through logic.
+
+Use 12 V LDO PG plus 5 V supervisor TPS3808G50 (4.65 V nominal threshold, open-drain RESET), reference-ready and oscillator-ready qualified enable. Supervisor reset delay is not proof of reference/boot readiness; reference validation and supply sequencing remain pending. A clock-stuck-low/ramp-frozen failure can leave a latched HI high: use independent retriggerable SN74LVC1G123 watchdog candidate (8–12 µs illustrative timeout), plus independent maximum-on timeout proposal (~5 µs, to be tolerance-coordinated with CALC-107). No implemented RC timing or guaranteed fault latency yet. Inhibit driver independent of PWM memory; fail-low HI pulldown, valid power-up/down states, synchronized enable at safe cycle boundary; OCP and OVP never masked. Global latch set dominates reset; no uncontrolled automatic restart. An independent upstream disconnect may be required for stuck-on power switch. Protection cannot be called fail-safe until actual circuit and failure modes verified.
+
+![Protection architecture and priority.](Figures/protection-architecture.svg){width=95%}
+
+Provisional additional analog rail allocation 3 mA (comparators, two temperature sensors, reference dividers, supervisor, logic and reserve); cumulative 13 mA of 15 mA, 2 mA remains for soft-start and other functions. Actual max current incl logic dynamic, output loading, divider pullups and reference currents pending; recalculate thermal/efficiency budget if exceeded. No device macromodel, LTspice, physical tests or PDF render performed. All thresholds, timing and parts provisional. Next 4.8 soft-start and inrush management; distinguish output ramp, input-capacitor charging, bootstrap and fault reset. Sources: [TLV3201/TLV3202](https://www.ti.com/product/TLV3201), [TLV1704](https://www.ti.com/product/TLV1704), [TMP235](https://www.ti.com/product/TMP235), [SN74HC163](https://www.ti.com/product/SN74HC163), [TPS3808](https://www.ti.com/product/TPS3808), [SN74LVC1G123](https://www.ti.com/product/SN74LVC1G123), [TDK ETD39 catalog](https://www.tdk-electronics.tdk.com/en/529378/products/product-catalog/ferrites-and-accessories/er-etd-eq-cores-and-accessories-/search-results-er-etd-eq-cores-and-accessories). Product specifications used as candidate screening; detailed implementation verification pending.
+
+
 Remaining analog blocks pending.
 
 
@@ -7268,3 +7328,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.58 draft | Added CALC-106–108 PWM timing, cycle-qualified pulse logic, 524288 sampled duty-limit combinations and pulse-eligibility screening; actual timing, bootstrap and transient revalidation pending. |
 | 0.5.59 draft | Added CALC-109–112 comparative gate-driver selection, bootstrap recharge and gate resistance sensitivity, pin connections and verification risks. No actual driver/MOSFET or hardware validation. |
 | 0.5.60 draft | Added CALC-113–116 sensing architecture, shunt and CSA comparison, static threshold/latency screening, updated DC/loss estimate and protection handoff. Actual current limit and switching verification pending. |
+| 0.5.61 draft | Added CALC-117–121 protection threshold coordination, persistent SCP, OVP stored-energy screening, hysteretic input lockout, OTP and interlock. Candidate thresholds only; actual timing, component SOA and R02 pending. |
