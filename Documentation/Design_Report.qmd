@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.58 draft"
+subtitle: "Engineering Design Report | v0.5.59 draft"
 lang: en
 format:
   typst:
@@ -7018,6 +7018,81 @@ Normal stop, max duty, cycle-by-cycle current trip, global fault, oscillator res
 Additional 5 V current allocation: 2 mA provisional, including TLV3202 + TLV3201 typical total 0.12 mA, reference dividers approximately 0.258 mA and logic dynamic/quiescent and reserve. Total allocated 7 mA of 15 mA analog rail; 8 mA remaining for sensing, protection and other circuitry. Reference loading and actual logic dynamic current must be rechecked. Manufacturer references: [TLV3202](https://www.ti.com/product/TLV3202), [SN74LVC1G74](https://www.ti.com/product/SN74LVC1G74), [SN74LVC1G17](https://www.ti.com/product/SN74LVC1G17). Python endpoint calculation performed; no LTspice, macro-model, timing logic simulation, hardware or PDF render. Next Section 4.5 gate driver and bootstrap.
 
 
+
+## Gate driver selection and bootstrap circuit
+
+### CALC-109: Candidate review and design decision
+
+Requirements: asynchronous 24–36 V buck, 44 V/1 ms survival, 190–210 kHz, 12 V bias and 5 V logic. Existing MOSFET screening assumptions Qg=40 nC (originally at 10 V), Qgd=15 nC, desired effective overlap duration approximately 38.81 ns for the earlier conditional 1.5 W allocation. CALC-107 minimum sampled HI off-time 490.1 ns; not guaranteed actual switch-node low duration. Compare recommended operating conditions, not marketing voltage or absolute maxima alone.
+
+| Candidate | Peak source/sink | Voltage capability (different definitions) | Typical propagation | Assessment |
+|---|---|---|---|---|
+| UCC27211A | 3.7/4.5 A characterized | HS recommended -1 to 105 V DC; HB absolute max 120 V | 20 ns rising, 19 ns falling | Preferred; integrated boot diode, 8–17 V VDD, independent inputs, high sink drive |
+| UCC27282 | 3/3 A | 100 V maximum HS rating, HB abs max 120 V | 16 ns | Strong alternative; interlock, DRC enable, 5.5–16 V VDD, 5 V typical UVLO |
+| LM5109B | 1/1 A | 90 V operating rail, bootstrap up to 108 V per datasheet | 30 ns | Less drive margin, external boot diode |
+| LTC4440 | 2.4 A pull-up, 1.5 ohm pull-down | 80 V operating input | Not compared | Dedicated high-side option, evaluate external boot network |
+| IRS2186S | 4/4 A typical | 600 V class | 170 ns | Excess voltage capability and longer delay |
+| LTC7001 | 2.2 ohm pull-up, 1 ohm pull-down | 135 V operating input | 35 ns | Internal charge pump supports static ON; fallback for prebias/refresh issues, 200 kHz charge and thermal capability require verification |
+
+Retain UCC27211ADRMR, 4x4 mm VSON-8, as preferred design candidate (not approved BOM). UCC27282 DRC enable/interlock valuable if synchronous topology or separate enable required, but low-side MOSFET absent here. Higher UVLO class reduces low gate-voltage exposure but does not ensure full enhancement. UCC27211A lacks interlock/enable; existing qualified external PWM and independent protection remain necessary. No cost or inventory ranking, no pin-compatible substitute implied. Charge-pump/independently floating supply fallback if asynchronous bootstrap startup or DCM cannot be resolved. No isolated gate drive required by present nonisolated topology.
+
+TI UCC27211A Rev D sections 4, 5.1–5.6, 6.3 and 7.2: recommended HS -1 to 105 V DC, repetitive <100 ns HS -(24-VDD) to 110 V (characterized), HB recommended maximum 115 V and HB-HS maximum 17 V; absolute HB 120 V, HB-HS 20 V; HS slew 50 V/ns. At illustrative local rail 44 V plus 10 V positive ringing and 12 V floating supply, HB about 66 V, below recommended upper bound; actual ringing and R02 survival not demonstrated. Negative HS limits and boot overcharge are independent risks. Logic threshold rising max 2.7 V, falling min 1.2 V, compatible with a verified 5 V low-impedance logic output. Rising VDD UVLO typical 7 V, max 7.8 V; rising HB-HS typical 6.7 V, max 7.9 V. Typical hysteresis 0.5 and 1.1 V respectively. Respect 8 V recommended minimum and provisional 10 V gate-enhancement target, not just UVLO. No-load HO propagation rising 10–42 ns, falling 10–30 ns, min input pulse specification 40 ns under datasheet conditions. The difference t_fall-t_rise can range -32 to +20 ns in independent endpoint screening, not a prediction of actual loaded propagation. At 210 kHz this is -0.672 to +0.420 percentage points. Previous HI maximum 89.864% plus 0.420 percentage points could exceed 90%; actual gate limit must be revalidated. Minimum 490.1 ns HI off interval reduced by up to 20 ns propagation difference gives 470.1 ns before accounting for MOSFET transitions. Use 400 ns as illustrative diode conduction interval, not a guarantee.
+
+### CALC-110: Bootstrap charge and recharge
+
+Cboot connects HB to HS, not ground. In CCM OFF state the diode conducts with SW about -0.45 V and the internal boot diode charges Cboot; in ON state HB and HO float with MOSFET source. Estimate cycle charge using Qg=40 nC conditional at the new drive voltage, HB operating current 3 mA and HB-to-VSS operating current 1 mA (datasheet unloaded 500 kHz maxima, used as screening allowances at 190–210 kHz, not guaranteed bound), plus gate-source 47 kΩ pull-down, leakage and reserve. At 190 kHz, 4 mA per period gives 21.05 nC, and 47 kΩ at 12 V for 4.74 µs gives 1.21 nC; allocate total Qcycle=70 nC. Qg must be recalculated from selected MOSFET at actual drive voltage and drain conditions.
+
+$$
+C_{\rm boot,min}=\frac{Q_{\rm cycle}}{\Delta V}=\frac{70\,{\rm nC}}{0.5\,{\rm V}}=140\,{\rm nF}.
+$$
+
+Use 470 nF nominal X7R 25/50 V candidate, at least 220 nF effective after DC bias, tolerance, temperature and aging. Datasheet typical 22–100 nF is not a sizing limit. Effective cap 220 nF gives 0.318 V single-cycle droop. Need recharge verification; a larger cap alone cannot correct insufficient recharge current. Simplified periodic model: Vtarget=VDDmin-VF-VHSoff=11.7-1.05-0=10.65 V (conditional, no benefit credited for negative SW), effective series resistance Rch=2 ohm, recharge interval tr=400 ns. Internal diode dynamic resistance specified 0.3/0.55/0.85 ohm at 160–180 mA; VF max 1.05 V at 100 mA; neither is a full recharge-path model. Rch includes capacitor ESR, PCB and supply return; treat fixed drop plus resistance as illustrative sensitivity, not a fitted diode curve.
+
+$$
+a=e^{-t_r/(R_{\rm ch}C_{\rm boot})},\quad V_{\min}=V_{\rm target}-\frac{Q_{\rm cycle}/C_{\rm boot}}{1-a},\quad V_{\max}=V_{\min}+Q_{\rm cycle}/C_{\rm boot}.
+$$
+
+Derive by charging to Vtarget from previous minimum and subtracting Q/C each cycle at the periodic fixed point. At 220 nF and 2 ohm, Vmin=10.117 V, Vmax=10.435 V. Rch max for Vmin>=10 V under same assumptions is 2.70 ohm. Sensitivity (Vmin in volts):
+
+| Effective C | Rch 1 ohm | 2 ohm | 3 ohm |
+|---:|---:|---:|---:|
+| 100 nF | 9.937 | 9.840 | 9.699 |
+| 220 nF | 10.270 | 10.117 | 9.950 |
+| 470 nF | 10.390 | 10.220 | 10.047 |
+
+The small margin at 220 nF/2 ohm requires actual validation. In limiting case C→infinity, Vmin→Vtarget-Q Rch/tr: required average recharge current Q/tr=175 mA. Actual diode I-V, supply sag, conduction interval and negative SW matter. Integrated diode has no external series-resistor terminal; do not draw a resistor in series with the internal diode. Additional external diode/resistor cannot prevent internal diode conduction; if needed redesign using a suitable driver or supply arrangement. VDD bypass 4.7 µF effective plus 100 nF near pins (70 nC/4.7 µF=14.9 mV single-pulse ideal droop); 10 µF nominal may be needed to meet effective value. Check startup inrush of boot cap and driver supply.
+
+No low-side MOSFET exists to force HS low. From initially discharged output, charging path is through inductor and output network; actual transient may raise HS and slow charging. At prebiased 14 V output with zero inductor current, HS may sit near output voltage, so 12 V VDD cannot reliably charge bootstrap. During pulse skipping/DCM HS no longer held at diode drop, boot may discharge; long OFF alone does not ensure refresh. Test cold start, shutdown/restart, low-load pulse skipping and prebias; gate enable only after defined readiness. No assumption that a fixed delay alone ensures bootstrap charged. If necessary use controlled low-side discharge path designed for prebias/reverse current, independent floating bias or charge-pump driver. R02 and startup remain open. Negative SW ringing can charge bootstrap beyond nominal; monitor HB-HS and VGS, provide optional clamp footprint (not final voltage or rating) and control SW ringing. For example VDD=12.3 V, diode drop .65 V, SW=-5 V sustained would imply 16.65 V recharge target; a short pulse may not reach it. Compare actual MOSFET VGS ratings as well as driver.
+
+### CALC-111: Miller current, gate resistance and switching loss
+
+Assume Vboot=10.1 V, Vplateau=4.5 V, Qgd=15 nC, internal gate resistance 1 ohm and effective driver resistance 1.1 ohm source/0.7 ohm sink (inferred from typical 100 mA output drop, not guaranteed high-current effective resistance). Peak datasheet currents measured at specified voltage, not Miller current. For symmetric external Rg:
+
+$$
+I_{g,on}\approx\frac{V_{\rm boot}-V_{\rm plateau}}{R_g+R_{g,int}+R_{\rm drv,src}},\quad
+I_{g,off}\approx\frac{V_{\rm plateau}}{R_g+R_{g,int}+R_{\rm drv,sink}},\quad t_{M}=Q_{gd}/I_g.
+$$
+
+| Rg | Miller source A | Miller sink A | Sum Miller durations ns | Illustrative overlap W (36 V, 8.929 A, 210 kHz) |
+|---:|---:|---:|---:|---:|
+| 3.3 ohm | 1.037 | .900 | 31.13 | 1.051 |
+| 4.7 ohm | .824 | .703 | 39.55 | 1.335 |
+| 6.8 ohm | .629 | .529 | 52.17 | 1.761 |
+| 10 ohm | .463 | .385 | 71.41 | 2.410 |
+
+At conservative 36.6 V/10.058 A/210 kHz, illustrative 3.3 ohm overlap 1.203 W and 4.7 ohm 1.529 W. This approximates voltage-transition overlap only; current-rise/fall interval, recovery, nonlinear capacitance and layout can change actual loss. 3.3 ohm analytical candidate, 4.7/6.8/10 ohm tuning alternatives, initial low-energy bring-up with slower drive if needed. Not final gate resistor. Provide optional split turn-on/off resistor/diode footprint, do not assume fastest switching is best. Select from actual Qgd, plateau, Rg,int, measured VDS/VGS/ID and EMI. 47 kΩ gate-source resistor helps hold off if driver high impedance, not a substitute for active sink. At 12 V and 40 nC, supply gate charging budget 100.8 mW at 210 kHz versus earlier 80 mW 10 V/200 kHz. Already included in auxiliary input allocation, not added again.
+
+### CALC-112: Connections, thermal and verification handoff
+
+UCC27211ADRMR pin mapping verified against Rev D table 4-1 (package figure bottom view): 1 VDD=12 V; 2 HB=boot cap positive; 3 HO=gate resistor; 4 HS=Kelvin source/SW and boot cap negative; 5 HI=qualified PWM, proposed 22–33 ohm series + 10 kΩ pulldown; 6 LI=VSS hard tie; 7 VSS=local power return; 8 LO=NC; exposed thermal pad=VSS copper. No low-side gate switching. Verify actual pinout and footprint orientation in Altium. Independent disable via qualified HI, not nonexistent EN. Short HO–Rg–gate–source–HS loop and separate VDD bypass loop; minimize HS copper near sense nodes, do not route sensitive signals under switch node, measure differential VGS with adequate common-mode rating. Do not connect earth-grounded probe clip to SW.
+
+Update driver internal current screening to 7 mA including 1 mA HB-to-VSS allowance; retain 35 mA total 12 V budget (8.4 mA gate + 7 mA driver + 15 mA analog + 4.6 mA reserve), conditional on actual Qg. Conservatively allocating all 12 V*(8.4+7)mA=184.8 mW to driver yields 8.54 K temperature rise using datasheet reference 46.2 K/W (actual loss distributed, local ambient/PCB differs). Actual supply charge current and thermals must be checked. Test with actual manufacturer models and then hardware: startup/UVLO, HB-HS min/max, HI and VGS duty and propagation, VDS overshoot, diode recovery, MOSFET current, loss/temperature, switching EMI and DCM refresh. No actual device selection beyond candidate, no LTspice/MATLAB/hardware run. Next 4.6 voltage/current sensing including current-limit latency. Previous control/transient conclusions must be rechecked with actual PWM/driver timing and gate charge. 
+
+![Functional high-side bootstrap connection and separate charging/gate loops.](Figures/high-side-bootstrap.svg){width=94%}
+
+Manufacturer references (accessed December 2026): [UCC27211A Rev D](https://www.ti.com/lit/ds/symlink/ucc27211a.pdf), [UCC27282 Rev B](https://www.ti.com/lit/ds/symlink/ucc27282.pdf), [LM5109B](https://www.ti.com/lit/ds/symlink/lm5109b.pdf), [LTC4440](https://www.analog.com/en/products/ltc4440.html), [IRS2186S](https://www.infineon.com/part/IRS2186S), [LTC7001](https://www.analog.com/en/products/ltc7001.html), [TI gate-drive fundamentals SLUA618A](https://www.ti.com/lit/ml/slua618a/slua618a.pdf). PDF render pending.
+
+
 Remaining analog blocks pending.
 
 
@@ -7128,3 +7203,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.56 draft | Added CALC-100–102 buffered Type III implementation, finite gain and 4608-case RC/plant frequency screen, OPA2325 provisional candidate and error/drive budget. No op-amp macro-model or hardware validation. |
 | 0.5.57 draft | Added CALC-103–105 reference-derived constant-current ramp oscillator, reset/timing tolerance screening and updated PWM gain. No actual oscillator simulation, part approval or hardware verification. |
 | 0.5.58 draft | Added CALC-106–108 PWM timing, cycle-qualified pulse logic, 524288 sampled duty-limit combinations and pulse-eligibility screening; actual timing, bootstrap and transient revalidation pending. |
+| 0.5.59 draft | Added CALC-109–112 comparative gate-driver selection, bootstrap recharge and gate resistance sensitivity, pin connections and verification risks. No actual driver/MOSFET or hardware validation. |
