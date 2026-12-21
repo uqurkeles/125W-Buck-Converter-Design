@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.52 draft"
+subtitle: "Engineering Design Report | v0.5.53 draft"
 lang: en
 format:
   typst:
@@ -6686,6 +6686,56 @@ Rounded poles/zeros are 1.356 kHz, 1.309 kHz, 79.114 kHz, 99.721 kHz, respective
 
 Reproducible script: [CTRL-002_Type_III_Compensator.m](../MATLAB/CTRL-002_Type_III_Compensator.m). All stated numerical screening results were independently calculated using Python/SciPy; MATLAB execution, LTspice switching validation and PDF render are pending. Next: input-filter interaction with the controlled converter, then complete closed-loop transient design. R10 remains unverified and no final op-amp, comparator, PWM generator, or component values have been approved.
 
+
+## Input filter interaction
+
+### CALC-090: Regulated input admittance
+
+Use the local buck model from CALC-080–082, with $Z=Z_s+Z_p$, $Z_s=r_b+sL$, and $Z_p=R(1+sr_CC)/(1+sC(R+r_C))$. Define $H=\beta G_m G_c e^{-sT_d}$, where the exact normalized Type III candidate uses K=2439.84 per second, two zeros at 1.3 kHz, poles at 80 and 100 kHz, and hypothetical delay Td=2.5 µs. At fixed reference and load, duty perturbation is $ \hat d=-H\hat v_o $. Using $\hat i_g=D\hat i_L+I_L\hat d$ and $\hat i_L=(E\hat d+D\hat v_g)/Z$, derive
+
+$
+Y_{in,cl}=\frac{D^2-DI_L H Z_p}{Z+HEZ_p},\qquad Z_{in,cl}=1/Y_{in,cl}.
+$
+
+The DC limit is $Z_{in,cl}(0)=-E/(DI_L)$, not the positive fixed-duty input resistance. Nominal values at 24 V/50 W, 24 V/125 W, 36 V/50 W, 36 V/125 W are respectively -11.504, -4.554, -25.570, -10.125 ohm. The ideal constant-power approximation is -Vg²/Po. Actual auxiliary and switching losses are excluded.
+
+### CALC-091: Filter output impedance and minor loop
+
+With ideal upstream source AC-shortened, use nominal Lf=10 µH, rf=11.397 mΩ, Cf=68 µF, rcf=9.9423 mΩ and series damping branch Rd=0.38 Ω total, Cd=272 µF. These are provisional effective values. Source cable, supply impedance, ESL and nonlinear magnetics excluded.
+
+$
+Z_f=\left[\frac{1}{r_f+sL_f}+\frac{sC_f}{1+sr_{cf}C_f}+\frac{sC_d}{1+sR_dC_d}\right]^{-1}.
+$
+
+The undamped ideal LC reference frequency is 6.103 kHz, close to the control bandwidth. At 1 Hz–100 kHz, the undamped filter has a peak impedance of 6.896 Ω near 6.105 kHz, while the damped filter has 0.388 Ω peak near 5.16 kHz. The interface characteristic factor is $1+Z_fY_{in,cl}$. The Middlebrook sufficient small-gain screen is $|Z_fY_{in,cl}|<1$ if each subsystem is internally stable and the inequality holds across frequency. Use -6 dB as an illustrative engineering margin, not a formal requirement. Exceeding unity does not by itself prove instability; Nyquist analysis is needed.
+
+| Input/output | Maximum minor-loop magnitude, damped | Undamped |
+|---|---:|---:|
+| 24 V/50 W | 0.11470 | 1.8933 |
+| 24 V/125 W | 0.06503 | 1.0822 |
+| 36 V/50 W | 0.03204 | 0.5673 |
+| 36 V/125 W | 0.01537 | 0.2678 |
+
+A 5184-point illustrative Cartesian sweep combines four line/load corners, L=26.4/33/39.6 µH, C=54.4/68/81.6 µF, rc=0/23.21 mΩ, Lf=8/10/12 µH, Cf=60.5028/68/81.6 µF, rcf=0/9.9423 mΩ, Rd=0.304/0.456 Ω and Cd=217.6/326.4 µF. Fixed rf, exact compensator and hypothetical delay. Worst sampled ratio 0.19308 (-14.29 dB), near 4.44 kHz at 24 V/50 W, L=33 µH, C=81.6 µF, rc=0, Lf=12 µH, Cf=81.6 µF, rcf=0, Rd=.456 Ω, Cd=217.6 µF. This is a discrete screen, not a continuous guaranteed bound or final part tolerance.
+
+### CALC-092: Filter-modified control loop
+
+With duty perturbation and source small-signal voltage zero, $\hat v_g=-Z_f(D\hat i_L+I_L\hat d)$. Hence
+
+$
+G_{vd,f}=\frac{Z_p(E-DI_LZ_f)}{Z+D^2Z_f},\qquad T_f=HG_{vd,f}.
+$
+
+| Input/output | Local fc (kHz) | Local PM (deg) | Filtered fc (kHz) | Filtered PM (deg) |
+|---|---:|---:|---:|---:|
+| 24 V/50 W | 6.375 | 66.85 | 6.334 | 75.17 |
+| 24 V/125 W | 6.164 | 77.71 | 5.815 | 89.12 |
+| 36 V/50 W | 8.180 | 65.74 | 8.232 | 67.69 |
+| 36 V/125 W | 8.000 | 73.20 | 7.962 | 76.08 |
+
+These nominal margins include the hypothesized exact frequency-domain delay. They do not prove internal stability for the complete implementation. Retain the existing damping branch for further validation; do not remove it to save cost or volume without redesign. The input filter may interact even at light load; the worst sampled ratio is not necessarily the minimum DC input resistance. PWM delay, op-amp, actual parts, source impedance, high-frequency effects, startup, saturation and R07/R10 remain open. Python frequency screening performed; MATLAB script [CTRL-003](../MATLAB/CTRL-003_Input_Filter_Interaction.m) prepared but not executed. Reference: R. D. Middlebrook, Input Filter Considerations in Design and Application of Switching Regulators (1976); Erickson and Maksimovic, Fundamentals of Power Electronics, Ch. 10. Next Section 3.7 full closed-loop transient verification.
+
+
 # Analog control and protection
 
 Pending. This section will cover auxiliary supplies, reference, oscillator, PWM comparator, gate driver, sensing, protection and soft start.
@@ -6791,3 +6841,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.50 draft | Added CALC-080–082 four power-stage transfer functions/impedances, numerical coefficients and independent algebraic frequency-point cross-check; MATLAB and switching validation pending. |
 | 0.5.51 draft | Added CALC-083–085 local plant frequency response, operating-corner and illustrative L/C/ESR sensitivity, analytical Bode figure and CTRL-001 MATLAB script; MATLAB execution and compensation remain pending. |
 | 0.5.52 draft | Added CALC-086–089 discrete PWM/feedback gain, Type III design and sampled corner margins, exact RC mapping and rounded candidate, analytical loop Bode figure and CTRL-002 MATLAB script. No hardware selection, MATLAB execution or R10 verification. Corrected Section 3.4 display math delimiters. |
+| 0.5.53 draft | Added CALC-090–092 closed-loop input admittance, damped/undamped minor-loop screening, 5184 illustrative corners and filter-modified loop, CTRL-003 script. No MATLAB execution or hardware validation. |
