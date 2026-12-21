@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.59 draft"
+subtitle: "Engineering Design Report | v0.5.60 draft"
 lang: en
 format:
   typst:
@@ -7093,6 +7093,69 @@ Update driver internal current screening to 7 mA including 1 mA HB-to-VSS allowa
 Manufacturer references (accessed December 2026): [UCC27211A Rev D](https://www.ti.com/lit/ds/symlink/ucc27211a.pdf), [UCC27282 Rev B](https://www.ti.com/lit/ds/symlink/ucc27282.pdf), [LM5109B](https://www.ti.com/lit/ds/symlink/lm5109b.pdf), [LTC4440](https://www.analog.com/en/products/ltc4440.html), [IRS2186S](https://www.infineon.com/part/IRS2186S), [LTC7001](https://www.analog.com/en/products/ltc7001.html), [TI gate-drive fundamentals SLUA618A](https://www.ti.com/lit/ml/slua618a/slua618a.pdf). PDF render pending.
 
 
+
+## Voltage and current sensing
+
+### CALC-113: Measurement architecture and shunt location
+
+The voltage-mode loop regulates the actual load-terminal voltage; retain the 46 kΩ/10 kΩ divider, 2.5 V reference and OPA2325 sense buffer from CALC-100. Place a four-terminal series shunt after Lout and before the output capacitor/load junction, with voltage feedback downstream of the shunt. It measures continuous inductor current in both switch states, rather than load-only current or chopped switch current. The measurement common-mode voltage is near Vout instead of the switch node. A shunt at the MOSFET drain measures switch current during ON, potentially detects faults bypassing Lout, but requires pulse/edge recovery handling; a shared low-side return shunt disturbs ground and may not measure continuous inductor current depending on return topology. Input shunt before the input filter measures source current, not instantaneous switch current. A shunt after Cout measures load current, not inductor current during transients. DCR sensing reduces incremental losses but is sensitive to winding temperature and RC matching; current transformers do not measure DC without reconstruction; Hall sensing can offer DC isolation but adds bandwidth/offset/size considerations; MOSFET RDS(on) sensing is temperature dependent and ON-only. No galvanic isolation requirement. Retain a possible input-side fuse/independent fault path; an output shunt cannot detect every short-circuit path (e.g. shorted freewheel diode, or a switch failure that bypasses regulation). Turning off gate drive cannot clear a MOSFET drain-source short.
+
+![Provisional output-inductor Kelvin sensing and split fast/slow measurement paths.](Figures/inductor-current-sensing.svg){width=95%}
+
+### CALC-114: Shunt loss, component comparison and updated DC model
+
+At conservative normal output inductor RMS current 9.210 A, P=I²Rs. For 1/2/3/5/10 mΩ the losses are 84.8/169.6/254.5/424.1/848.2 mW, respectively, and 10 A sense voltages 10/20/30/50/100 mV. Prefer 5 mΩ provisionally for accuracy and simple gain/threshold scaling; 2–3 mΩ remain lower-loss alternatives requiring higher amplifier gain or adjusted threshold and error analysis. Candidate Vishay WSK2512 5 mΩ ±0.5%, four-terminal, 1 W at ambient 70°C, ±35 ppm/°C complete-resistor TCR at 5 mΩ, series inductance specified 0.5–5 nH. Datasheet 30108 rev 11-Dec-2023 pp.1–3; candidate part-number construction WSK25125L000DEA (verify ordering/availability in BOM phase). Ambient derating line reaches zero at 170°C; at local ambient 100°C rated power is 0.7 W, not 1 W. 12 A continuous means 0.72 W nominal, so do not infer unlimited fault duty. Check pulse capability, actual board cooling and solder pads. 5 nH at 1 A/µs produces 5 mV, equivalent to 1 A in a 5 mΩ resistive measurement; actual sense-terminal inductance must be characterized. Avoid arbitrary large filter capacitance on fast path.
+
+At nominal load 50/125 W, DC shunt drop=17.86/44.64 mV. Feedback after shunt compensates this drop; add Rs to rL in all plant equations, not to load resistance. For nominal DC model from CALC-075:
+
+$$
+D=\frac{2q}{b+\sqrt{b^2-4a q}},\quad
+a=I r_f,\quad b=V_g+V_F-I(r_Q-r_D),\quad q=V_o+V_F+I(r_L+R_s+r_D).
+$$
+
+| Vin / Pout | Old D | New D | Shunt loss (W) |
+|---|---:|---:|---:|
+| 24 V / 50 W | .595397 | .596127 | .06410 |
+| 24 V / 125 W | .601998 | .603826 | .39892 |
+| 36 V / 50 W | .399356 | .399846 | .06448 |
+| 36 V / 125 W | .403738 | .404963 | .39930 |
+
+Loss uses nominal 33 µH, 200 kHz ideal triangular ripple and load current, not the exact lossy waveform. At 36 V, CALC-099 partial loss plus shunt alone becomes 3.5445 W (50 W; 93.38% partial efficiency, 2.011 W remaining) and 8.3083 W (125 W; 93.53%, 5.581 W remaining). Other existing losses change slightly with duty; full power budget must be recomputed after actual component choices. CSA consumption included within existing auxiliary allocation, not added twice. No new pole/loop or nonlinear transient verification; update rL=17 mΩ nominal aggregate before next integrated simulation.
+
+### CALC-115: Current sense amplifier selection and error budget
+
+| Candidate | Gain option | Common mode operating range | Typical bandwidth | Selection rationale |
+|---|---:|---:|---:|---|
+| INA293A1 | 20 V/V | -4 to 110 V | 1.3 MHz | Preferred fast unidirectional measurement; separate threshold |
+| INA281A1 | 20 V/V | -4 to 110 V | 1.3 MHz | Similar speed, less accurate family specifications |
+| INA240A1 | 20 V/V | -4 to 80 V | 400 kHz | Enhanced PWM common-mode rejection and bidirectional measurement; more relevant at switching node |
+| INA301A1 | 20 V/V | 0 to 36 V | 550 kHz | Integrated comparator, advertised sub-1 µs alert; less flexible speed/threshold |
+
+Manufacturer product data: [INA293](https://www.ti.com/product/INA293), [INA281](https://www.ti.com/product/INA281), [INA240](https://www.ti.com/product/INA240), [INA301](https://www.ti.com/product/INA301). Typical bandwidth/response times are not guaranteed protection latency. INA293A1IDBVR provisional candidate, 5 V supply, unidirectional (cannot accurately measure negative current), output pin 1, GND pin 2, IN+ pin 3 (inductor side), IN- pin 4 (Cout side), VS pin 5. INA293 Rev B sections 5 and 6.3–6.5: gain 20, A1 offset maximum ±150 µV at 25°C (not family best ±20 µV), max offset drift ±0.5 µV/°C, gain error ±0.15%, gain drift ±10 ppm/°C, typical slew rate 2.5 V/µs, maximum supply current 2.25 mA over specified temperature. Output swing to ground max 20 mV at zero sense under stated load/test conditions; gain error applies from 50 mV output to VS-200 mV. Typical bandwidth 1.3 MHz at A1 specified 200 mV sense, 5 pF load, not exact bandwidth at our operating point. DC and low-frequency accuracy does not guarantee high-frequency accuracy or transient immunity. Verify CMRR, supply, loading, startup/power-off behavior and actual model.
+
+$$
+V_I=G R_s i_L=0.1 i_L\quad \mathrm{V/A}.
+$$
+
+At 3.571/8.929/10.058/12 A, ideal V_I=.3571/.8929/1.0058/1.2 V. Near zero current the unidirectional output floor limits accuracy; do not use to infer zero crossing without validation. The 20 V/V gain places 12 A threshold below 2.5 V reference, unlike 50 V/V with same shunt. For an illustrative 12 A trip use 1.2 V threshold from Vref with 13 kΩ upper and 12 kΩ lower, both ±0.1%; comparator TLV3201 candidate, ±5 mV assumed total comparator threshold error (not a confirmed all-condition bound). Reference budget ±0.149% from CALC-098. With component temperature excursion ±75°C from 25°C, shunt initial ±0.5% plus ±35 ppm/°C gives ±0.7625%; CSA gain ±0.225%, input offset ±187.5 µV. Divider ratio first-order bound ±0.104%, threshold reference+divider ±0.253%. Conservative independent bounds:
+
+$$
+I_{\rm trip}=\frac{V_{\rm th}+\epsilon_{\rm cmp}-G V_{\rm os}}{G R_s}.
+$$
+
+Conservative endpoint calculation using gain upper bound for offset output term gives 11.766–12.239 A before dynamic error. This is an illustrative static error allocation, excludes noise, shunt inductance, thermoelectric/PCB effects, common-mode transients, PSRR, long-term resistor drift and amplifier output nonlinearities. 12 A is a threshold example only, NOT accepted current protection setting. Earlier normal peak 10.058 A, nominal upward load-step maximum mean 9.796 A (ripple additional), exploratory line-step mean 12.716 A; threshold choice must account for all valid transients, actual magnetic saturation and device SOA. If there is no safe threshold interval, redesign magnetic/power stage or control rather than increase threshold arbitrarily.
+
+### CALC-116: Dynamic response, voltage measurement and protection handoff
+
+With first-order approximation tau=1/(2π BW)=122.4 ns at 1.3 MHz, sustained linear current ramp measurement lags by approximately slope times tau (after initial transient). At 210 kHz the first-order magnitude is .9872 and phase -9.18 degrees, not an actual INA293 macromodel. On-state current slope approximately (Vlocal-Vo)/L, about .833 A/µs at 36 V, 14 V, Lmin=26.4 µH and 1.667 A/µs at 44 V local rail and shorted output, ignoring resistive losses and nonlinear L. Assume illustrative 350 ns total equivalent latency (122 ns amplifier, 100 ns comparator including overdrive, 50 ns logic, 30 ns driver, 40 ns switch transition, rounded). At 44 V short scenario additional current .583 A; static upper threshold 12.239 A leads to ~12.822 A conditional peak. At 750 ns total delay, ~13.489 A. Not a guaranteed worst-case; actual rail may overshoot, L collapses under saturation, current sense parasitics may distort threshold and comparator overdrive timing, protection delay must be measured under actual worst conditions. No arbitrary leading-edge blanking; any needed filtering must be validated against false trips and fault energy. Fast comparator output requests asynchronous CLR of cycle latch (CALC-106); next cycle may retry only if allowed. Persistent trip must latch/shutdown/hiccup; current limiting alone may not protect at short circuit when OFF current slope is small. Section 4.7 derives safe setting from component stress, timeout, fault response, soft-start coordination.
+
+Fast path CSA OUT directly to comparator high impedance with short trace, separate slow monitor via 1 kΩ/100 nF RC (~1.59 kHz, 100 µs time constant) optional. Do not put this filter in fast current limit path. Verify output capacitive load and isolation (datasheet typical 500 pF max without sustained oscillation under stated conditions). Use four terminal pads per Vishay: force current through I terminals, route E terminals as matched close pair to amplifier, no power current in sense traces. 100 nF local supply bypass, ground return to analog reference without power current sharing. Optional differential input filter footprint only; no population before validating bias/gain and delay.
+
+Voltage feedback: beta=10/56=0.178571; Vout=13.58/14/14.42 V maps to 2.425/2.5/2.575 V. At R05 limits 11.2/16.8 V, V_sense=2.0/3.0 V. Use output Kelvin sense after shunt with separate return. 46 kΩ/10 kΩ divider draws .25 mA at 14 V, dissipates 3.5 mW (output load overhead; avoid counting as delivered external load in exact budget). 100 mVpp output ripple maps to 17.86 mVpp sense. Optional 100 pF across 10 kΩ creates pole 193.8 kHz using 8.214 kΩ Thevenin resistance; at 8 kHz ~-2.36° phase. Keep DNP pending actual noise/loop testing. Independent OVP divider/comparator and upstream input monitor to be designed in 4.7; example 150 kΩ/10 kΩ input divider scales 24/36/44 V to 1.50/2.25/2.75 V, not final UVLO/OVLO thresholds; verify fault range and powered-off pin protection. Never assume input ESD structures are functional clamps. Separate feedback and OVP paths to avoid single-point divider fault where practicable. Budget additional 3 mA from 5 V for INA293 max 2.25 mA, comparator and threshold/reference load plus reserve; cumulative 10 mA of 15 mA allocated, 5 mA remains for protection/other. Actual supply and reference currents need validation.
+
+Sources: [Vishay WSK2512 datasheet](https://www.vishay.com/docs/30108/wsk2512.pdf), pp.1–3; [TI INA293 SBOS470B](https://www.ti.com/lit/ds/symlink/ina293.pdf), sections 5, 6 and 8; [TLV3201](https://www.ti.com/product/TLV3201). Calculations are analytical, no device macromodel, MATLAB/LTspice, physical test, or PDF render. No final shunt, trip setting or BOM approval. Next 4.7 protection circuits.
+
+
 Remaining analog blocks pending.
 
 
@@ -7204,3 +7267,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.57 draft | Added CALC-103–105 reference-derived constant-current ramp oscillator, reset/timing tolerance screening and updated PWM gain. No actual oscillator simulation, part approval or hardware verification. |
 | 0.5.58 draft | Added CALC-106–108 PWM timing, cycle-qualified pulse logic, 524288 sampled duty-limit combinations and pulse-eligibility screening; actual timing, bootstrap and transient revalidation pending. |
 | 0.5.59 draft | Added CALC-109–112 comparative gate-driver selection, bootstrap recharge and gate resistance sensitivity, pin connections and verification risks. No actual driver/MOSFET or hardware validation. |
+| 0.5.60 draft | Added CALC-113–116 sensing architecture, shunt and CSA comparison, static threshold/latency screening, updated DC/loss estimate and protection handoff. Actual current limit and switching verification pending. |
