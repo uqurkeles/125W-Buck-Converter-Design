@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.71 draft"
+subtitle: "Engineering Design Report | v0.5.72 draft"
 lang: en
 format:
   typst:
@@ -7489,6 +7489,14 @@ At 36 V, 12 V LDO and assumed 30 mA, dissipation is 0.72 W; maximum effective th
 Analytical Phase II targets are established; no CFD/FEA or measured thermal compliance. Recheck component-specific loss envelopes, PCB copper geometry, diode mounting, winding AC losses, mutual heating and hot ambient measurements before final qualification. SIM-008 and actual BOM checks remain open; SIM-009/010 deferred.
 
 
+
+## Control design review before schematic capture
+
+Retain the existing voltage-mode Type III candidate (OPA2325, R1=10 kΩ, R2=3.01 kΩ, R3=133 Ω, C1=39 nF, C2=680 pF, C3=12 nF, buffer isolation 22 Ω, reference 2.5 V). Prior averaged-model crossover/phase margin results at 24 V/50 W, 24 V/125 W, 36 V/50 W and 36 V/125 W are respectively 6.122 kHz/74.767°, 5.590 kHz/89.325°, 7.936 kHz/66.858° and 7.657 kHz/75.676°. These are historical analytical results, not a new MATLAB run or actual-component loop verification. Prior input-filter impedance screen maximum ratio 0.19308 supports retaining the damping network under its modeled assumptions.
+
+SIM-007 behavioral load-step extrema across four cases were 12.629–15.499 V, within the 11.2–16.8 V transient window; selected settled cases gave 20.17–30.39 mV output ripple. Exploratory averaged line steps previously reached 10.594–17.149 V, outside that window; formal line-transient verification remains open. Actual capacitor banks, MOSFET/diode models and parasitics may change the plant. Retain the controller for schematic capture with provision for tuning; repeat loop and input-filter interaction verification after BOM closure. MATLAB CTRL-001–004 execution is not established. SIM-008 pending, SIM-009/010 deferred. No claim of final closed-loop qualification.
+
+
 # Revision history
 
 | Revision | Notes |
@@ -7572,3 +7580,4 @@ Analytical Phase II targets are established; no CFD/FEA or measured thermal comp
 | 0.5.69 draft | Recorded analytical magnetics prototype selection and explicit FEA omission; bench acceptance and fault verification pending. |
 | 0.5.70 draft | Updated four-corner component-candidate loss budget; actual device and efficiency verification pending. |
 | 0.5.71 draft | Updated analytical thermal targets and conditional cooling architecture; physical verification pending. |
+| 0.5.72 draft | Reviewed prior control evidence and retained candidate compensation for schematic capture; actual-component loop and line-transient verification open. |
