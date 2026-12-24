@@ -1,0 +1,68 @@
+* SIM-004 - Nonideal asynchronous buck, conduction-only switching reference
+* 12 cases; source is already powered, no physical hot plug, soft-start or protection.
+* No device switching, recovery, Coss, auxiliary, core or AC winding losses.
+.param VREF=14
+.param RLOAD=VREF*VREF/PLOAD
+.param IREF=VREF/RLOAD
+.param RF=11.397m RIN=10m RQ=10m RDIO=20m VF=0.45 RL=12m RSH=5m
+.param RCF=9.9423m RCO=23.21m RDAMP=0.38 CDAMP=272u
+.param FSW=if(CASE_ID,190k,201k)
+.param TSW=1/FSW
+.param LFVAL=if(CASE_ID,8u,10u)
+.param CFVAL=if(CASE_ID,60.5028u,68u)
+.param LOVAL=if(CASE_ID,26.4u,33u)
+.param COVAL=if(CASE_ID,54.4u,68u)
+* Conduction-only volt-second balance with the approximate input current D*IREF.
+.param AA=(RF+RIN)*IREF
+.param BB=VIN_DC+VF+(RDIO-RQ)*IREF
+.param CC=VREF+VF+(RDIO+RL+RSH)*IREF
+.param DUTY=2*CC/(BB+sqrt(BB*BB-4*AA*CC))
+.param TEND=5m
+.param TMEAS=TEND-40*TSW
+.param TPREV=TMEAS-40*TSW
+
+VIN IN 0 {VIN_DC}
+RDIS IN PRE {RIN}
+RFILT PRE LF_IN {RF}
+LF LF_IN FILT {LFVAL} Rser=0
+RCFILT FILT CF_NODE {RCF}
+CF CF_NODE 0 {CFVAL} Rser=0
+RD FILT CD_NODE {RDAMP}
+CD CD_NODE 0 {CDAMP} Rser=0
+
+VCTRL PWM 0 PULSE(0 1 0 1n 1n {DUTY*TSW-1n} {TSW})
+SQ FILT SW PWM 0 SW_LOSS
+D1 0 SW D_LOSS
+LO SW LO_END {LOVAL} Rser=0
+RWIND LO_END SNS {RL}
+RSHUNT SNS OUT {RSH}
+RCO ESR_NODE OUT {RCO}
+CO ESR_NODE 0 {COVAL} Rser=0
+RLOAD OUT 0 {RLOAD}
+
+.model SW_LOSS SW(Ron={RQ} Roff=1G Vt=0.5 Vh=0)
+.model D_LOSS D(Ron={RDIO} Roff=1G Vfwd={VF})
+.step param VIN_DC list 24 28 36
+.step param PLOAD list 50 125
+.step param CASE_ID list 0 1
+.tran 0 {TEND} 0 20n
+.options plotwinsize=0
+
+.meas tran Vout_avg AVG V(OUT) FROM={TMEAS} TO={TEND}
+.meas tran Vout_pp PP V(OUT) FROM={TMEAS} TO={TEND}
+.meas tran Vout_prev AVG V(OUT) FROM={TPREV} TO={TMEAS}
+.meas tran IL_avg AVG I(LO) FROM={TMEAS} TO={TEND}
+.meas tran IL_min MIN I(LO) FROM={TMEAS} TO={TEND}
+.meas tran IL_max MAX I(LO) FROM={TMEAS} TO={TEND}
+.meas tran IL_pp PP I(LO) FROM={TMEAS} TO={TEND}
+.meas tran Isource_pp PP I(VIN) FROM={TMEAS} TO={TEND}
+.meas tran Isource_pp_prev PP I(VIN) FROM={TPREV} TO={TMEAS}
+.meas tran Vfilter_avg AVG V(FILT) FROM={TMEAS} TO={TEND}
+.meas tran Vfilter_pp PP V(FILT) FROM={TMEAS} TO={TEND}
+.meas tran ICF_rms RMS I(CF) FROM={TMEAS} TO={TEND}
+.meas tran ICO_rms RMS I(CO) FROM={TMEAS} TO={TEND}
+.meas tran Pin_avg AVG (-V(IN)*I(VIN)) FROM={TMEAS} TO={TEND}
+.meas tran Pout_avg AVG (V(OUT)*I(RLOAD)) FROM={TMEAS} TO={TEND}
+.meas tran Ploss PARAM Pin_avg-Pout_avg
+.meas tran Eta_cond PARAM 100*Pout_avg/Pin_avg
+.end
