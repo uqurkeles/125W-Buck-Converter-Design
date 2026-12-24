@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.68 draft"
+subtitle: "Engineering Design Report | v0.5.69 draft"
 lang: en
 format:
   typst:
@@ -7419,6 +7419,32 @@ SIM-004 targeted conduction-only open-loop simulation is verified; the preceding
 
 - Texas Instruments, [Switch-mode power converter compensation made easy](https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/5706.COMPENSATION.pdf), Power Supply Design Seminar 2016/17, p. 20, voltage-mode buck compensation. The exact buffered impedance network above is derived independently.
 
+
+## Analytical magnetics design freeze (prototype candidates)
+
+The designer elected to omit Maxwell FEA. This is an analytical design release for schematic/layout planning, not a measured magnetic qualification. Retain the previously derived ETD39/20/13 N87 output core, 17 turns, catalog target AL = 115 nH/turn², nominal center gap 2 mm; and ETD39/20/13 DG N87 input core, 10 turns, target AL = 100 nH/turn². Exact core/bobbin ordering codes and gap tolerance remain procurement checks.
+
+| Parameter | Output | Input |
+|---|---:|---:|
+| Nominal inductance (µH) | 33.235 | 10 |
+| Minimum effective inductance target (µH) | 26.4 | 8 |
+| Copper bundle | 34 × 0.30 mm | 8 × 0.50 mm |
+| Bare copper area (mm²) | 2.403 | 1.571 |
+| Bare copper window occupancy (%) | 22.95 | 8.82 |
+| Estimated hot DCR at 100°C (mΩ) | 12.0 | 11.4 |
+| Conservative RMS current (A) | 9.21 | 6.14 |
+| Base copper loss at 100°C (W) | 1.018 | 0.430 |
+| Normal peak current (A) | 10.058 | 6.19 |
+| Nominal average-section flux screen using Amin (mT) | 159.9 | 50.3 |
+| +20% inductance flux sensitivity (mT) | 191.8 | 60.4 |
+
+The flux screen uses B = LI/(N Amin), with Amin = 123 mm²; it is a linear-inductance sensitivity, not a nonlinear saturation model. At output fault current 13.5 A, nominal B is 214.6 mT and +20% L gives 257.5 mT. The 200 mT normal design screen is not a saturation rating. Input startup at 20 A gives 162.6 mT nominal and 195.1 mT at +20% L. Do not claim fault survival until protection latency and hot incremental inductance are measured. For nonlinear inductance, flux linkage is the integral of incremental inductance over current, not simply incremental L times current.
+
+Bare copper occupancy excludes enamel, bundle packing, bobbin, margins and termination. Use individually insulated, transposed strands where practical; ordinary parallel wires are not equivalent to verified litz. Keep winding away from concentrated gap fringing and verify actual fit. Previous low-amplitude Steinmetz estimates are extrapolations, and proximity/fringing losses remain unquantified; the 1.448 W combined copper estimate is not total magnetic loss. Retain thermal sensitivity calculations, not a guaranteed temperature.
+
+Prototype acceptance: measure inductance at zero bias and operating temperature, incremental inductance at normal peak and controlled fault/startup current (output 13.5 A, input 20 A provisional screens), four-wire DCR, winding temperature and ripple under actual converter excitation. Require effective inductance at least 26.4/8 µH over the applicable operating range, and reassess gap/turns or protection if not met. Do not energize uncontrolled fault tests. Maxwell is omitted by designer decision; bench validation remains mandatory. SIM-008 remains pending; SIM-009 and SIM-010 are deferred, not cancelled. The prior chat component shortlist is not a procurement-ready BOM.
+
+
 # Revision history
 
 | Revision | Notes |
@@ -7499,3 +7525,4 @@ SIM-004 targeted conduction-only open-loop simulation is verified; the preceding
 | 0.5.66 draft | Reviewed SIM-005 committed behavioral ASC and 26 CSV conditions, compared analytic references, recorded device and LOG/NET evidence limitations, prepared SIM-006A/B Type III and closed-loop verification plan. No SIM-006 execution. |
 | 0.5.67 draft | Reviewed SIM-006 ASC and 13 AC/24 transient CSV records; accepted behavioral scope only, documented startup windup and real-model/loop-margin limitations; prepared SIM-007 gate-driver and bootstrap plan and 24-case analytical recharge reference. No new LTspice run or hardware validation. |
 | 0.5.68 draft | Recorded SIM-007 verification report results and limitations; prepared SIM-008 sensing/protection plan. No independent simulator rerun or PDF render. |
+| 0.5.69 draft | Recorded analytical magnetics prototype selection and explicit FEA omission; bench acceptance and fault verification pending. |
