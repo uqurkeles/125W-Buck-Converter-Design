@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.63 draft"
+subtitle: "Engineering Design Report | v0.5.64 draft"
 lang: en
 format:
   typst:
@@ -7310,7 +7310,26 @@ An independent Python script calculates the affine state matrices of each switch
 
 Sampled extrema: IL,min=2.69768 A, IL,max=9.79085 A, maximum output ripple 40.841 mV at 36 V/50 W/case 1, maximum source ripple 18.795 mA at 28 V/125 W/case 1. Conduction-only calculated efficiency 95.7796–97.7021%; not a complete efficiency estimate or R08 evidence. Nominal load labels refer to resistors sized at 14 V; actual power uses terminal voltage. Scheduled duty does not verify closed-loop regulation.
 
-Prepared the reference [SIM-004 netlist](../LTspice/04_Nonideal_Power_Stage/SIM-004_Nonideal_Power_Stage.cir), independent Python reference and instructions in LTspice/04_Nonideal_Power_Stage. The LTspice netlist has a 12-condition sweep, cycle-aligned 40-period late measurement window and adjacent-window diagnostics, output/inductor/source/rail waveforms and power measurements. Source ripple omits auxiliaries. At the time of writing LTspice is not installed in the execution environment; no actual LTspice run or convergence has been verified. Next: designer runs SIM-004 and returns the log; reconcile deviations/time-step/settling before adding the control blocks. No hardware, PDF render or final requirement verification.
+Prepared the reference [SIM-004 netlist](../LTspice/04_Nonideal_Power_Stage/SIM-004_Nonideal_Power_Stage.cir), independent Python reference and instructions in LTspice/04_Nonideal_Power_Stage. The LTspice netlist has a 12-condition sweep, cycle-aligned 40-period late measurement window and adjacent-window diagnostics, output/inductor/source/rail waveforms and power measurements. Source ripple omits auxiliaries. The designer supplied the generated NET and LTspice 26.2.1 Windows LOG on 2026-12-24. Static comparison after mapping SQ to S1, LO to L1, CO to C1 and excluding comments, .backanno, unused generic diode model/library line yielded no unmatched netlist lines. All 12 steps and 17 measurements per step (204 entries) were parsed from the log; elapsed time 112.767 s, normal solver, trapezoidal integration, temp/tnom 27 °C (resistive parameters represent provisional hot values, not actual thermal models). The designer's native ASC was not supplied and is not yet in the repository; generated NET proves electrical content but not the native graphic layout.
+
+### SIM-004 results and verification
+
+| Metric | LTspice result | Screening |
+|---|---:|---|
+| Average output voltage | 13.979112–13.992587 V | All 12 within 13.58–14.42 V, scheduled open-loop duty |
+| Maximum output ripple | 40.843964 mV | Within 100 mV; 36 V/50 W/case 1 |
+| Maximum source ripple | 18.794537 mA | Within 50 mA, excluding auxiliary branches; 28 V/125 W/case 1 |
+| Inductor current extremes | 2.697862–9.790664 A | CCM in all 12 steady-state windows |
+| Output power | 49.942718–49.947114 W; 124.627323–124.646423 W | Nominal 50 and 125 W resistive loads at 14 V, not exactly 125 W delivered |
+| Modeled loss | 1.174700–5.492206 W | Conduction/ESR/damping model only |
+| Conditional efficiency | 95.779614–97.702046% | Not complete R08 verification |
+| Maximum input capacitor RMS current | 4.352103 A | 28 V/125 W/case 1 |
+| Maximum output capacitor RMS current | 0.500545 A | 36 V/50 W/case 1 |
+| Maximum local-rail ripple | 277.191162 mV | 28 V/125 W/case 1 |
+
+Re-executed the independent periodic CCM reference and compared all twelve conditions: maximum absolute difference in mean Vout 1.432 µV, Vout ripple 14.504 µV, source ripple 13.819 µA, IL extrema 0.188 mA, input power 0.104 mW, efficiency 0.000192 percentage points (rounded upward). Adjacent 40-cycle measurement windows differ by at most 5.682 µV mean Vout and 15.736 µA source ripple. These support periodic settling; no separate reduced-timestep run, transient waveform RAW, startup or hardware test supplied. The .op.raw is not transient data. [All parsed measurements](../LTspice/04_Nonideal_Power_Stage/SIM-004_Verified_Measurements.csv) archived with SI units (volts, amperes, watts, percent for eta_cond). Original local paths omitted.
+
+SIM-004 electrical baseline is accepted within the targeted conduction-only scope; preserve linear model as reference. Archive the updated native ASC after designer review; do not mark physical component selection, full efficiency, stability, startup, EMI or R02/R03/R05/R06/R07/R08/R09/R10 final verification complete. Proceed to SIM-005 oscillator/PWM standalone verification.
 
 
 # Schematic and PCB
@@ -7425,3 +7444,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.61 draft | Added CALC-117–121 protection threshold coordination, persistent SCP, OVP stored-energy screening, hysteretic input lockout, OTP and interlock. Candidate thresholds only; actual timing, component SOA and R02 pending. |
 | 0.5.62 draft | Added CALC-122–125 separate reference soft-start, precharge and bypass sizing/qualification, four numerical linear-filter startup cases and bootstrap/fault sequencing. Actual startup and device verification pending. |
 | 0.5.63 draft | Prepared SIM-004 lossy open-loop switching netlist and CALC-126 exact periodic piecewise-linear CCM reference; 12 analytical/numerical conditions checked. LTspice execution, actual parts, and final requirements remain pending. |
+| 0.5.64 draft | Verified designer-generated NET and LTspice 26.2.1 LOG for SIM-004: 204 measurements and independent periodic reference agreement; archived measurement CSV. Native ASC archival, reduced-timestep and final requirements pending. |
