@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.72 draft"
+subtitle: "Engineering Design Report | v0.5.73 draft"
 lang: en
 format:
   typst:
@@ -7497,6 +7497,18 @@ Retain the existing voltage-mode Type III candidate (OPA2325, R1=10 kΩ, R2=3.01
 SIM-007 behavioral load-step extrema across four cases were 12.629–15.499 V, within the 11.2–16.8 V transient window; selected settled cases gave 20.17–30.39 mV output ripple. Exploratory averaged line steps previously reached 10.594–17.149 V, outside that window; formal line-transient verification remains open. Actual capacitor banks, MOSFET/diode models and parasitics may change the plant. Retain the controller for schematic capture with provision for tuning; repeat loop and input-filter interaction verification after BOM closure. MATLAB CTRL-001–004 execution is not established. SIM-008 pending, SIM-009/010 deferred. No claim of final closed-loop qualification.
 
 
+
+## Schematic-entry component baseline
+
+This is a schematic-entry shortlist, not an approved purchasing BOM. Prior chat selections: Q1 CSD19502Q5B; D1 STPS20H100CT (TO-220AB candidate replacing the CG package, subject to pinout and thermal verification); L1 and LF1 custom ETD39 designs as documented; shunt WSK2512 5 mΩ family candidate. Input capacitor candidate five RAHVX220M4EDE7002K (22 µF/63 V each), output two EEHZC1V680XP (68 µF/35 V each). Exact manufacturer specifications, availability and footprint have not been independently reverified in this revision. Damping capacitor 330 µF/63 V candidate, minimum 264 µF at -20%; total damping branch series resistance target 0.38 Ω including capacitor ESR, resistor value and pulse rating pending. Bootstrap 470 nF/50 V, driver bypass 4.7 µF plus 100 nF, local IC bypass 100 nF.
+
+The nominal undamped output LC resonance shifts from 3.36 kHz (33 µH/68 µF) to 2.38 kHz (33 µH/136 µF). Input LC resonance shifts from 6.10 kHz (10 µH/68 µF) to 4.80 kHz (10 µH/110 µF). These are simple LC frequencies, not actual damped poles. Previous loop margins and ripple simulations cannot qualify the new banks. Retain tunable compensation and revalidate actual component plant and input-filter interaction before fabrication.
+
+Retain UCC27211ADRMR, OPA2325, TLV3201/2, INA293A1IDBVR, TMP235, SN74HC163, SN74LVC1G123, TPS3808G50, SN74LVC1G74, SN74LVC2G02, BSS84 and 2N7002KQB candidates. TPS7A4001DGNT and TPS7A4901DGNT and REF5025 remain provisional auxiliary/reference candidates; verify supply budget, input/output capacitor stability, thermal and headroom requirements. Additional protection logic, sequencing, reset, connector and surge components remain open. No fabricated footprint or procurement release.
+
+Schematic capture order: power stage and input filter; auxiliary rails/reference; oscillator/PWM; feedback compensation; driver; sensing/protection; sequencing and interconnect; ERC and design review. SIM-008 pending; SIM-009/010 deferred until before fabrication. Do not release PCB manufacturing until BOM, pinout, actual-model and protection checks are resolved.
+
+
 # Revision history
 
 | Revision | Notes |
@@ -7581,3 +7593,4 @@ SIM-007 behavioral load-step extrema across four cases were 12.629–15.499 V, w
 | 0.5.70 draft | Updated four-corner component-candidate loss budget; actual device and efficiency verification pending. |
 | 0.5.71 draft | Updated analytical thermal targets and conditional cooling architecture; physical verification pending. |
 | 0.5.72 draft | Reviewed prior control evidence and retained candidate compensation for schematic capture; actual-component loop and line-transient verification open. |
+| 0.5.73 draft | Recorded schematic-entry component shortlist and capacitor-change revalidation requirements; procurement release remains open. |
