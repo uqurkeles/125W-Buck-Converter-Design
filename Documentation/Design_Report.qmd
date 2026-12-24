@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.69 draft"
+subtitle: "Engineering Design Report | v0.5.70 draft"
 lang: en
 format:
   typst:
@@ -7445,6 +7445,29 @@ Bare copper occupancy excludes enamel, bundle packing, bobbin, margins and termi
 Prototype acceptance: measure inductance at zero bias and operating temperature, incremental inductance at normal peak and controlled fault/startup current (output 13.5 A, input 20 A provisional screens), four-wire DCR, winding temperature and ripple under actual converter excitation. Require effective inductance at least 26.4/8 µH over the applicable operating range, and reassess gap/turns or protection if not met. Do not energize uncontrolled fault tests. Maxwell is omitted by designer decision; bench validation remains mandatory. SIM-008 remains pending; SIM-009 and SIM-010 are deferred, not cancelled. The prior chat component shortlist is not a procurement-ready BOM.
 
 
+
+## Updated component-candidate loss budget
+
+Four nominal corners were recalculated at 201 kHz, 33 µH, 14 V, using I=P/14, D=(14+0.45+I(0.020+0.012+0.005))/(Vin+0.45+I(0.020-0.00697)), ripple=14(1-D)/(L fs), and mean square current I²+ripple²/12. This approximate duty neglects input series drop. CSD19502Q5B hot resistance is assumed 6.97 mΩ; STPS20H100CG uses the previous unvalidated diode approximation 0.45 V + 20 mΩ I. Switching overlap assumes 40 ns total. Gate energy assumes 62 nC at 12 V (sensitivity, not a guaranteed charge at 12 V). Auxiliary input current assumes 30 mA including gate energy; gate power is subtracted from the remaining auxiliary allocation to avoid double counting. Input inductor RMS approximated by P/(0.9 Vin); input ripple omitted.
+
+| Loss (W) | 24 V 50 W | 24 V 125 W | 36 V 50 W | 36 V 125 W |
+|---|---:|---:|---:|---:|
+| MOSFET conduction | 0.053 | 0.335 | 0.036 | 0.225 |
+| Switching overlap | 0.345 | 0.861 | 0.517 | 1.292 |
+| Diode conduction | 0.754 | 2.236 | 1.120 | 3.345 |
+| Gate energy | 0.150 | 0.150 | 0.150 | 0.150 |
+| Output winding DC | 0.154 | 0.957 | 0.155 | 0.958 |
+| Input winding DC | 0.061 | 0.382 | 0.027 | 0.170 |
+| Shunt | 0.064 | 0.399 | 0.064 | 0.399 |
+| Remaining auxiliary | 0.570 | 0.570 | 0.930 | 0.930 |
+| Capacitor allocation | 0.100 | 0.100 | 0.100 | 0.100 |
+| Other allocation | 0.500 | 0.500 | 0.500 | 0.500 |
+| Total | 2.751 | 6.490 | 3.599 | 8.070 |
+| Estimated efficiency (%) | 94.785 | 95.064 | 93.286 | 93.936 |
+
+The 36 V/50 W corner has 1.957 W remaining to the 90% loss ceiling. Allocations are not bounds; actual diode forward curves, Coss energy, diode commutation, winding proximity/fringing/core loss, capacitor ESR, damping, input wiring and PCB losses remain unverified. The 30 mA auxiliary assumption is not a measured rail budget and must be checked against actual logic and driver current. These four nominal points do not prove efficiency compliance over temperature or tolerances. Thermal design should use conservative component dissipation envelopes, not just nominal estimates.
+
+
 # Revision history
 
 | Revision | Notes |
@@ -7526,3 +7549,4 @@ Prototype acceptance: measure inductance at zero bias and operating temperature,
 | 0.5.67 draft | Reviewed SIM-006 ASC and 13 AC/24 transient CSV records; accepted behavioral scope only, documented startup windup and real-model/loop-margin limitations; prepared SIM-007 gate-driver and bootstrap plan and 24-case analytical recharge reference. No new LTspice run or hardware validation. |
 | 0.5.68 draft | Recorded SIM-007 verification report results and limitations; prepared SIM-008 sensing/protection plan. No independent simulator rerun or PDF render. |
 | 0.5.69 draft | Recorded analytical magnetics prototype selection and explicit FEA omission; bench acceptance and fault verification pending. |
+| 0.5.70 draft | Updated four-corner component-candidate loss budget; actual device and efficiency verification pending. |
