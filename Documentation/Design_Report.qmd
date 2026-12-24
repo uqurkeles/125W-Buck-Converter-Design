@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.65 draft"
+subtitle: "Engineering Design Report | v0.5.66 draft"
 lang: en
 format:
   typst:
@@ -7337,7 +7337,28 @@ Use the CALC-103–108 provisional design, not a new oscillator or a ready-made 
 
 Nominal reference: 520.216 µA charging, 0.520216 V/µs slope, 51.446 mV–2.526011 V ramp, 201.000 kHz, 218.316 ns reset. VLIM=2.325581 V, eligibility threshold 0.25 V, illustrative total start/stop delays 90/50 ns, gain 0.386378 V^-1, saturated HI duty 87.064%, minimum nominal OFF time 0.64360 µs. Test command sweep across threshold and saturation; demonstrate no intra-cycle restart on Vc recrossing, fault/disable release, and no pulse during reset. Target 190–210 kHz and sampled HI duty <=90%; real pulse timing, gate duty, clock supervision, fault latch, component tolerance and local PMOS-servo stability remain open. Threshold equality and comparator timing are not ideal hardware guarantees.
 
-Detailed instructions and nominal predicted points are in [SIM-005 test plan](../LTspice/05_Oscillator_PWM/README.md) and [reference CSV](../LTspice/05_Oscillator_PWM/nominal_reference.csv). Local designer is to create and execute SIM-005A/B editable schematics and submit NET, LOG and transient plots. No LTspice result, actual part/model approval, PDF render or hardware verification at this checkpoint.
+Detailed instructions and nominal predicted points are in [SIM-005 test plan](../LTspice/05_Oscillator_PWM/README.md) and [reference CSV](../LTspice/05_Oscillator_PWM/nominal_reference.csv). The designer subsequently committed both editable behavioral schematics, measurement CSVs and verification/model provenance reports. Reviewed static ASC definitions (A e6055b475129231682775532b653afd0d26abf13, B 1329cece16b1420e15147d17b2ff68b3244833ba), and independently compared the committed CSV rows against nominal_reference.csv. Both ASC use a reference-derived ideal behavioral current source, real timing capacitance and resistive reset branch, ideal comparators and LTspice digital primitives with effective delays; recurring START is derived from RESET deassertion after initial arming. PWM comparator threshold and asynchronous clear architecture match intended behavioral scope. The original NET/LOG paths are not present in main (404), so do not claim independent raw log/NET or transient RAW verification; CSV and designer's results are accepted for behavioral handoff only.
+
+### SIM-005 reported LTspice and checked CSV results
+
+| Metric | Nominal reference | Designer-supplied result |
+|---|---:|---:|
+| Charging current | 520.216 µA | 520.215603 µA |
+| Charge slope | .520216 V/µs | .520215592 V/µs |
+| Ramp minimum/maximum (5 V, 2 ns) | 51.446 mV / 2.526011 V | 51.431276 mV / 2.526025 V |
+| Frequency (6 A cases) | 201.000 kHz | 200.990939–200.992196 kHz |
+| Reset time (5 V, 2 ns) | 218.316 ns | 218.359141 ns |
+| Maximum HI duty | 87.0636% | 87.060495% |
+| Minimum sampled OFF | .64360 µs | .643764 µs |
+| Measured mid-range PWM gain (.5 to 2 V) | .386378 V^-1 | .386360 V^-1 |
+
+A CSV covers six 4.9/5/5.1 V, 1/2 ns combinations. Behavioral supply cancellation is intrinsic to the model, not proof of actual servo supply rejection. 1 ns vs 2 ns frequency difference is approximately 1.257 Hz. B CSV covers 20 scenarios (13 nominal commands, three near eligibility threshold, four interruption/disable). All 13 nominal points match the analytic table within .003111 percentage points duty and .116 ns ON-time. Each retained constant-case window contains six complete cycles; one START per cycle and one eligible pulse, no ineligible pulse. At Vc=.249/.250 V no pulse, .251 V yields 6.906947%. Behavioral equality uses strict comparison. Reported Vc/fault/enable interruptions recover signal at ~56.4 µs but next HI only at ~59.893 µs; disable remains low. CSV and report evidence support these test cases, not arbitrary fault timing or actual component protection. No manufacturer macro-model set was obtained. Actual PMOS servo and DFF startup, thresholds/delays, minimum clear, clock supervision, supply/reference loads and temperature remain open.
+
+Evidence: [A ASC](../LTspice/05_Oscillator_PWM/SIM-005A_Oscillator.asc), [B ASC](../LTspice/05_Oscillator_PWM/SIM-005B_Oscillator_PWM.asc), [A CSV](../LTspice/05_Oscillator_PWM/SIM-005A_Oscillator_measurements.csv), [B CSV](../LTspice/05_Oscillator_PWM/SIM-005B_Oscillator_PWM_measurements.csv), [verification](../LTspice/05_Oscillator_PWM/VERIFICATION.md), [model provenance](../LTspice/05_Oscillator_PWM/MODEL_PROVENANCE.md). Accept SIM-005 behavioral baseline for SIM-006, with raw log/net evidence and device-level verification open.
+
+### SIM-006: Buffered Type III and integrated closed-loop switching plan
+
+Retain 46 kΩ / 10 kΩ divider, U1A buffer, 22 Ω isolation, U1B noninverting reference 2.5 V. Input network R1=10 kΩ in parallel with series R3=133 Ω/C3=12 nF; feedback series R2=3.01 kΩ/C1=39 nF in parallel with C2=680 pF. SIM-006A independently tests physical R/C connections with illustrative two one-pole amplifiers A0=1e5, GBW=10 MHz and valid AC operating point. Reference calculated using CALC-101 finite gain; at 8 kHz positive normalized compensator 5.292419 dB and +59.840897 degrees (signed sense transfer inverted); positive Vout-to-Vc magnitude -9.671341 dB with beta. These values are not loop gain or phase margin. SIM-006B copies SIM-004 conduction-only stage and SIM-005B behavioral PWM, disconnects original PULSE, validates fixed-Vc handoff first, then connects Type III feedback. Temporary steady-operating-point fixture may be used, explicitly absent in measured windows (no startup qualification). Screen nominal and stress passives, measured steady state and 50/125 W resistive load steps in both directions at 24/36 V. Retain prior line-step excursions as a diagnostic; no physical fault protection or 44 V survival qualification. Actual amplifier clipping/state behavior, stability and timing remain open. Do not change compensation or other components without review. Full local instructions [SIM-006](../LTspice/06_Closed_Loop_Control/README.md), calculated AC benchmark [CSV](../LTspice/06_Closed_Loop_Control/type_iii_ac_reference.csv). No SIM-006 run, PDF render or hardware verification obtained.
 
 
 # Schematic and PCB
@@ -7454,3 +7475,4 @@ SIM-004 targeted conduction-only open-loop simulation is verified; the preceding
 | 0.5.63 draft | Prepared SIM-004 lossy open-loop switching netlist and CALC-126 exact periodic piecewise-linear CCM reference; 12 analytical/numerical conditions checked. LTspice execution, actual parts, and final requirements remain pending. |
 | 0.5.64 draft | Verified designer-generated NET and LTspice 26.2.1 LOG for SIM-004: 204 measurements and independent periodic reference agreement; archived measurement CSV. Native ASC archival, reduced-timestep and final requirements pending. |
 | 0.5.65 draft | Reviewed archived SIM-004 ASC static source, prepared SIM-005A/B oscillator/PWM standalone verification plan and nominal duty reference. No new LTspice execution or actual-model verification. |
+| 0.5.66 draft | Reviewed SIM-005 committed behavioral ASC and 26 CSV conditions, compared analytic references, recorded device and LOG/NET evidence limitations, prepared SIM-006A/B Type III and closed-loop verification plan. No SIM-006 execution. |
