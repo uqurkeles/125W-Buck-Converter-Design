@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.70 draft"
+subtitle: "Engineering Design Report | v0.5.71 draft"
 lang: en
 format:
   typst:
@@ -7468,6 +7468,27 @@ Four nominal corners were recalculated at 201 kHz, 33 µH, 14 V, using I=P/14, D
 The 36 V/50 W corner has 1.957 W remaining to the 90% loss ceiling. Allocations are not bounds; actual diode forward curves, Coss energy, diode commutation, winding proximity/fringing/core loss, capacitor ESR, damping, input wiring and PCB losses remain unverified. The 30 mA auxiliary assumption is not a measured rail budget and must be checked against actual logic and driver current. These four nominal points do not prove efficiency compliance over temperature or tolerances. Thermal design should use conservative component dissipation envelopes, not just nominal estimates.
 
 
+
+## Updated analytical thermal design targets
+
+Use 50°C ambient and 125°C semiconductor junction target, 100°C winding target. Adopt provisional dissipation budgets of 2 W MOSFET, 4 W diode, 1.5 W output inductor, 0.6 W input inductor and 0.5 W shunt. These are engineering allocations, not verified upper bounds.
+
+| Component | Budget (W) | Maximum effective thermal resistance (K/W) |
+|---|---:|---:|
+| MOSFET | 2 | 37.5 |
+| Diode | 4 | 18.75 |
+| Output inductor | 1.5 | 33.33 |
+| Input inductor | 0.6 | 83.33 |
+
+MOSFET PCB cooling target 30 K/W gives 110°C junction at 2 W. Initial layout proposal: 2 oz outer copper and 16 thermal vias, subject to footprint, fabrication and electrical constraints. Drain copper is on the local input rail; avoid excessive switch-node copper on the diode. Thermal vias must connect only compatible electrical nets. No effective PCB thermal resistance has been demonstrated.
+
+For a heatsink-compatible diode package, assumed Rjc=3 K/W and interface Rcs=1 K/W give maximum Rsa=14.75 K/W; target 10 K/W gives 106°C junction. This is conditional on actual package and mounting; the selected diode ordering code, pinout, thermal path and interface require datasheet verification before heatsink procurement. Do not assume an SMD package can use this thermal network unchanged.
+
+At 36 V, 12 V LDO and assumed 30 mA, dissipation is 0.72 W; maximum effective thermal resistance is 104.17 K/W for 125°C junction at 50°C ambient. Actual auxiliary current, quiescent current, package derating and 44 V pulse thermal response remain pending. At 44 V and 30 mA instantaneous pass dissipation is 0.96 W, not a steady-state qualification.
+
+Analytical Phase II targets are established; no CFD/FEA or measured thermal compliance. Recheck component-specific loss envelopes, PCB copper geometry, diode mounting, winding AC losses, mutual heating and hot ambient measurements before final qualification. SIM-008 and actual BOM checks remain open; SIM-009/010 deferred.
+
+
 # Revision history
 
 | Revision | Notes |
@@ -7550,3 +7571,4 @@ The 36 V/50 W corner has 1.957 W remaining to the 90% loss ceiling. Allocations 
 | 0.5.68 draft | Recorded SIM-007 verification report results and limitations; prepared SIM-008 sensing/protection plan. No independent simulator rerun or PDF render. |
 | 0.5.69 draft | Recorded analytical magnetics prototype selection and explicit FEA omission; bench acceptance and fault verification pending. |
 | 0.5.70 draft | Updated four-corner component-candidate loss budget; actual device and efficiency verification pending. |
+| 0.5.71 draft | Updated analytical thermal targets and conditional cooling architecture; physical verification pending. |
