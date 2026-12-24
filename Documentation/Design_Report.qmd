@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.67 draft"
+subtitle: "Engineering Design Report | v0.5.68 draft"
 lang: en
 format:
   typst:
@@ -7374,13 +7374,21 @@ All nine load-step rows pass the R05 and final steady screens; maximum IL peak 1
 Prepare standalone A and integrated B tests using CALC-109–112; driver UCC27211ADRMR and 470 nF nominal bootstrap / 220 nF effective sensitivity are provisional. Keep SIM-006 sources unchanged. CSD19502Q5B 80 V is a test-only MOSFET option, not a BOM decision (TI typical Qg 48 nC at 10 V compared to prior illustrative 40 nC). Sensitivity Qcycle=78 nC, not a guaranteed maximum. Charge-balance reference \(V_{min}=V_{target}-(Q/C)/(1-e^{-t_r/(R C)})\), with 10.65 V target and 400 ns recharge: for 220 nF, 2 ohm gives 10.056 V, 3 ohm gives 9.870 V; for 470 nF, 2 ohm gives 10.171 V, 3 ohm gives 9.978 V. Thus a nominal capacitor alone cannot establish the 10 V screen; actual recharge window, path impedance, effective capacitance and gate charge determine margin. The internal bootstrap diode path is not an added external series resistor. Test actual floating HB-HS and gate-source voltage, startup, prebias, skipped pulses, and maximum duty. Use real models if available, otherwise clearly labelled charge-conserving behavioral equivalents. Test-only candidate and conditional screens require review. See [SIM-007 plan](../LTspice/07_Gate_Driver_Bootstrap/README.md), [24-case analytical reference](../LTspice/07_Gate_Driver_Bootstrap/bootstrap_reference.csv), [TI driver](https://www.ti.com/product/UCC27211A) and [TI candidate MOSFET](https://www.ti.com/product/CSD19502Q5B). No SIM-007 execution, PDF rendering or actual-device/hardware verification.
 
 
+### SIM-007 results and limitations
+
+The committed [verification report](../LTspice/07_Gate_Driver_Bootstrap/VERIFICATION.md) records 34 standalone and 36 primary integrated runs. The 24 periodic bootstrap cases agree with the reference within 1.416 mV; 11 fail the 10 V screen. The prescribed 14 V HS prebias prevents recharge; prescribed -5 V HS with 12.3 V supply gives 16.337 V maximum HB-HS, a sensitivity rather than a measured layout transient. Integrated minimum commanded-on HB-HS is 11.702 V and flat VGS 11.402 V; the separate 4 mA floating-load sensitivity gives 11.659–11.820 V minimum HB-HS. Driver input power is 0.2164–0.2219 W. The 1.8 ms run retains settling error; five selected 5 ms extensions give 13.999959–14.000072 V average and 20.17–30.39 mVpp output ripple. Primary source ripple maximum 36.44 mApp. Four load steps pass R05; peak IL 10.272 A and VDS 36.961 V. The 4.20 ns VDS fall and approximately 8.5 ns rise are generic-model results, not device timing predictions. Manufacturer driver/MOSFET models unavailable; precharged initialization, idealized UVLO and recharge path, conduction-only freewheel diode and absent layout parasitics limit conclusions. No independent rerun or original RAW/NET/LOG review. Behavioral baseline accepted for protection integration only.
+
+### SIM-008 — Sensing and protection
+
+Use CALC-113–121 without changing provisional thresholds. The latest 10.272 A load-step peak leaves 1.494 A below the illustrative minimum static trip of 11.766 A; this is not a tolerance-qualified nuisance-trip margin. At 44 V local rail and 26.4 µH, short-circuit linear slope is 1.667 A/µs; 350 ns adds 0.583 A and 750 ns adds 1.250 A. Coordinate actual turn-off peak with nonlinear magnetic and semiconductor limits. Standalone A verifies shunt/CSA/comparator static and dynamic behavior; integrated B uses the existing shunt and SIM-007B settling baseline, asynchronous cycle clear, persistent fault latch, independent voltage and temperature monitors and clock supervision. Distinguish sensor stimulus from actual fault stress. See [SIM-008 test plan](../LTspice/08_Sensing_Protection/README.md). No new simulation executed. Startup/prebias and independent disconnect remain open.
+
 # Schematic and PCB
 
 Pending. Altium schematic, BOM, layout and 3D views will be included when available.
 
 # Verification
 
-SIM-004 targeted conduction-only open-loop simulation is verified; the preceding historical near-ideal runs do not verify the integrated design. No integrated controller/device simulation or hardware measurements have been completed. All requirements remain open for final verification.
+SIM-004 targeted conduction-only open-loop simulation is verified; the preceding historical near-ideal runs do not verify the integrated design. Behavioral integrated controller and generic gate-driver simulations have been reported; actual-device qualification and hardware measurements remain pending. All requirements remain open for final verification.
 
 # References
 
@@ -7490,3 +7498,4 @@ SIM-004 targeted conduction-only open-loop simulation is verified; the preceding
 | 0.5.65 draft | Reviewed archived SIM-004 ASC static source, prepared SIM-005A/B oscillator/PWM standalone verification plan and nominal duty reference. No new LTspice execution or actual-model verification. |
 | 0.5.66 draft | Reviewed SIM-005 committed behavioral ASC and 26 CSV conditions, compared analytic references, recorded device and LOG/NET evidence limitations, prepared SIM-006A/B Type III and closed-loop verification plan. No SIM-006 execution. |
 | 0.5.67 draft | Reviewed SIM-006 ASC and 13 AC/24 transient CSV records; accepted behavioral scope only, documented startup windup and real-model/loop-margin limitations; prepared SIM-007 gate-driver and bootstrap plan and 24-case analytical recharge reference. No new LTspice run or hardware validation. |
+| 0.5.68 draft | Recorded SIM-007 verification report results and limitations; prepared SIM-008 sensing/protection plan. No independent simulator rerun or PDF render. |
