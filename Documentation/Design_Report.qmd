@@ -1,6 +1,6 @@
 ---
 title: "125 W Buck Converter"
-subtitle: "Engineering Design Report | v0.5.62 draft"
+subtitle: "Engineering Design Report | v0.5.63 draft"
 lang: en
 format:
   typst:
@@ -7275,7 +7275,42 @@ Sequence: reset and hard PWM inhibit; check input and auxiliary rails/reference/
 Additional illustrative 5 V allocation 2 mA for soft-start buffer, difference amplifier, bias buffer, comparators, switches, logic and reserve is tight: three OPA325-family channels alone typically use 1.95 mA. Do not assume 15 mA is sufficient. Optimize bias buffer reuse/low-current amplifier selection or reallocate actual supply current in 4.9; full max current budget and 12 V thermal/efficiency check mandatory. No final component choices or approved threshold timing. Sources: [OPA325](https://www.ti.com/product/OPA325), [TMUX1101](https://www.ti.com/product/TMUX1101), [TLV3201](https://www.ti.com/product/TLV3201), [LTC7001](https://www.analog.com/en/products/ltc7001.html), [LM74502](https://www.ti.com/product/LM74502). Python linear input-filter numerical model and analytical reference/precharge calculations performed. No LTspice, real startup of controlled converter, actual component models, R02/R05/R07/R08/R10 verification or PDF render. Next 4.9 integrated simulation plan and staged switching validation: realized RC compensation, modulation gain/timing, aggregate rL=17 mΩ, input switch resistance, protection and DCM, precharge, bootstrap, startup and fault tests. No native user files changed.
 
 
-Remaining analog blocks pending.
+## Complete circuit simulation
+
+### SIM-004: Nonideal power-stage switching reference
+
+The Stage 4 simulations are deliberately incremental: SIM-004 lossy power stage, SIM-005 oscillator and PWM, SIM-006 realized Type III feedback, SIM-007 driver/bootstrap, SIM-008 sensing and protection, SIM-009 soft-start/precharge, SIM-010 integrated verification. These IDs are the proposed working sequence. Use the existing SIM-003 topology but update rQ=10 mΩ, VF=.45 V, rD=20 mΩ, output winding DCR=12 mΩ plus 5 mΩ sensing shunt, input winding DCR=11.397 mΩ plus 10 mΩ aggregate normal-run disconnect/bypass resistance. Capacitances are effective values. Both cases use rcf=9.9423 mΩ and rc=23.21 mΩ (provisional upper modeled values). No actual semiconductor or capacitor part selection.
+
+### CALC-126: Open-loop scheduled duty and independent switched CCM reference
+
+For target current I=14/R and approximate mean source current DI, the local average rail is Vg-(rf+rin)DI. The conduction-only volt-second balance is
+
+$$
+D[V_g-(r_f+r_{\rm in})DI-r_QI-14-(r_L+r_{\rm sh})I]+(1-D)[-V_F-r_DI-14-(r_L+r_{\rm sh})I]=0.
+$$
+
+After rearrangement, aD²-bD+c=0, where
+
+$$
+a=(r_f+r_{\rm in})I,\quad b=V_g+V_F+(r_D-r_Q)I,\quad c=14+V_F+(r_D+r_L+r_{\rm sh})I.
+$$
+
+Use the smaller root D=2c/(b+sqrt(b²-4ac)); this form avoids subtraction cancellation. The duty is scheduled individually in each test, not regulated by feedback. It is approximate because the ON-time correlation of ripple voltage/current is omitted. Reference case 0: fs=201 kHz, L=33 µH, C=68 µF, Lf=10 µH, Cf=68 µF. Case 1: fs=190 kHz, L=26.4 µH, C=54.4 µF, Lf=8 µH, Cf=60.5028 µF. Both use Rd=.38 Ω, Cd=272 µF. This is a targeted combined stress case, not a full tolerance envelope.
+
+An independent Python script calculates the affine state matrices of each switch topology from the physical state vector (if, vCf, vCd, iL, vCo). Augment by a constant state of one and form the ON and OFF matrix exponentials. For one-period map x(T)=Aper x(0)+bper, solve (I-Aper)x(0)=bper; sample both segments at 1001 points each, including both sides of switching edges. All 12 cases have IL,min>0 and average power balance closes within 10 µW in the numerical model. Results are periodic model calculations, not LTspice data. The code excludes switching transition/recovery/Coss, magnetic AC/core loss, auxiliary currents, ESL, nonlinear magnetics and physical startup.
+
+| Vin V | Nom. load W | Duty | Case 0 Vout V | Case 0 ripple mV | Case 1 Vout V | Case 1 ripple mV | Case 1 source ripple mA |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 24 | 50 | .596648 | 13.9923 | 20.497 | 13.9926 | 27.443 | 7.352 |
+| 24 | 125 | .605165 | 13.9800 | 20.186 | 13.9802 | 27.073 | 18.152 |
+| 28 | 50 | .512616 | 13.9920 | 24.766 | 13.9923 | 32.832 | 7.568 |
+| 28 | 125 | .519703 | 13.9791 | 24.553 | 13.9793 | 32.600 | 18.795 |
+| 36 | 50 | .400002 | 13.9923 | 30.483 | 13.9926 | 40.841 | 7.285 |
+| 36 | 125 | .405365 | 13.9798 | 30.386 | 13.9800 | 40.692 | 18.218 |
+
+Sampled extrema: IL,min=2.69768 A, IL,max=9.79085 A, maximum output ripple 40.841 mV at 36 V/50 W/case 1, maximum source ripple 18.795 mA at 28 V/125 W/case 1. Conduction-only calculated efficiency 95.7796–97.7021%; not a complete efficiency estimate or R08 evidence. Nominal load labels refer to resistors sized at 14 V; actual power uses terminal voltage. Scheduled duty does not verify closed-loop regulation.
+
+Prepared the reference [SIM-004 netlist](../LTspice/04_Nonideal_Power_Stage/SIM-004_Nonideal_Power_Stage.cir), independent Python reference and instructions in LTspice/04_Nonideal_Power_Stage. The LTspice netlist has a 12-condition sweep, cycle-aligned 40-period late measurement window and adjacent-window diagnostics, output/inductor/source/rail waveforms and power measurements. Source ripple omits auxiliaries. At the time of writing LTspice is not installed in the execution environment; no actual LTspice run or convergence has been verified. Next: designer runs SIM-004 and returns the log; reconcile deviations/time-step/settling before adding the control blocks. No hardware, PDF render or final requirement verification.
 
 
 # Schematic and PCB
@@ -7389,3 +7424,4 @@ No current-design simulation or hardware measurement has been completed in this 
 | 0.5.60 draft | Added CALC-113–116 sensing architecture, shunt and CSA comparison, static threshold/latency screening, updated DC/loss estimate and protection handoff. Actual current limit and switching verification pending. |
 | 0.5.61 draft | Added CALC-117–121 protection threshold coordination, persistent SCP, OVP stored-energy screening, hysteretic input lockout, OTP and interlock. Candidate thresholds only; actual timing, component SOA and R02 pending. |
 | 0.5.62 draft | Added CALC-122–125 separate reference soft-start, precharge and bypass sizing/qualification, four numerical linear-filter startup cases and bootstrap/fault sequencing. Actual startup and device verification pending. |
+| 0.5.63 draft | Prepared SIM-004 lossy open-loop switching netlist and CALC-126 exact periodic piecewise-linear CCM reference; 12 analytical/numerical conditions checked. LTspice execution, actual parts, and final requirements remain pending. |
